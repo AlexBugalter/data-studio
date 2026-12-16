@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block body %}
+<main class="login">
+<div class="logo"><i></i> Data Studio</div>
+<h1>Вход в студию</h1>
+<p>Рабочее пространство для подготовки диалогов</p>
+<form method="post">{% csrf_token %}
+{% if form.errors %}<p class="warn">Проверьте логин и пароль.</p>{% endif %}
+<label>Логин {{ form.username }}</label>
+<label>Пароль {{ form.password }}</label>
+<button>Войти →</button>
+</form>
+<small>Локальный прототип · Только синтетические данные</small>
+</main>
+{% endblock %}

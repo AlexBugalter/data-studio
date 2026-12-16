@@ -1,0 +1,17 @@
+{
+  "counts": {
+    "test": 8,
+    "train": 28,
+    "validation": 4
+  },
+  "manual": 44,
+  "required": 44,
+  "data_hash": "80579fe5c01df772691a0e5c8f9c6e9f259ed82340bfd25eb573683e23667c36",
+  "hashes": {
+    "test": "d507ebef69a54eaa1bfee775ab1c07c3f739c04aa3b1fcc50c28c40d5d31c5f8",
+    "train": "aba0e7b33b8eafefd6e6fc7e8b94fb2cfe5e73608a62fd05a48db7d968471c37",
+    "validation": "66a509e1adf2d77b38a5885d8bf495e80a99584e389dc5de6e1c4c6f7439685e"
+  },
+  "groups": 29,
+  "sample": 6
+}

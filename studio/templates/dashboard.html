@@ -1,0 +1,66 @@
+{% load l10n %}
+<main class="dash">
+<div class="spread">
+<div><h1>Качество датасета</h1><p>Последние редакции · {{ metrics.total }} активных · {{ metrics.revoked }} отозвано</p></div>
+{% if editor %}<form method="post" action="/action/">{% csrf_token %}<button name="op" value="quality">Проверить и создать отчёт</button></form>{% endif %}
+</div>
+<div class="dashgrid">
+<section class="card overview">
+<div class="spread"><h2>Проверка диалогов</h2><a href="/?flag=pending">К очереди →</a></div>
+<div class="big">{{ metrics.percent }}% <small>проверено · {{ metrics.reviewed }} из {{ metrics.total }}</small></div>
+<progress value="{{ metrics.reviewed }}" max="{{ metrics.total|default:1 }}"></progress>
+<div class="tiles">
+<a href="/?flag=pending">На проверке<b>{{ pending }}</b></a>
+<a href="/?flag=accepted">Принято<b>{{ metrics.flags.accepted }}</b></a>
+<a href="/?flag=rejected">Исключено<b>{{ metrics.flags.rejected }}</b></a>
+<a href="/?flag=ready">К обучению<b>{{ accepted }}</b></a></div>
+</section>
+<section class="card">
+<h2>Готовность к выпуску</h2>
+{% if candidate %}
+<p>v{{ candidate.number }} · {% if status.stale %}Состав устарел{% elif status.ready %}Готово к выпуску{% else %}Обязательное ревью · осталось {{ status.queue|length }}{% endif %}</p>
+<a href="/?tab=export">Открыть версию →</a><br>
+{% elif versions %}<a href="/?tab=export">Смотреть историю выпусков →</a><br>
+{% elif metrics.outstanding %}<span class="warn">Блокирующие замечания · {{ metrics.outstanding }}</span>
+<p>Проверьте строки с блокировками. Исправьте их или исключите при ревью.</p>
+{% elif pending %}<p>Зафиксируйте версию, чтобы назначить выборочное ревью.</p>
+{% elif accepted %}<span class="pill">Решения собраны</span>{% if editor %} <a href="/?tab=export">К выпуску →</a>{% endif %}
+{% else %}<p>Нет принятых учебных примеров.</p>{% endif %}
+<a href="/?flag=eval">Только оценка · {{ metrics.flags.eval }}</a>
+<hr><small>Оценено ответов · {{ metrics.rated }} из {{ metrics.answers }}</small><br>
+<strong>На 4–5 баллов · {{ metrics.good }} из {{ metrics.rated }}</strong>
+</section>
+<section class="card">
+<h2>Контроль качества</h2><p>Выберите проверку, чтобы открыть диалоги. Одна запись может попасть в несколько групп.</p>
+{% for key,label,n in counts|slice:":11" %}
+<a href="/?flag={{ key }}" class="stat {% if forloop.counter < 5 %}critical{% endif %}">
+<span>{{ label }}</span><meter max="{{ metrics.total|default:1 }}" value="{{ n }}"></meter><b>{{ n }}</b></a>
+{% endfor %}
+</section>
+<section class="card">
+<h2>Состав набора</h2>
+{% for name,n in metrics.sources.items %}<div class="stat"><span>{{ name }}</span><meter value="{{ n }}" max="{{ metrics.total }}"></meter><b>{{ n }}</b></div>{% empty %}<p>Нет источников</p>{% endfor %}
+<hr><h3>Роли сообщений</h3>
+{% for name,n in metrics.roles.items %}<div class="spread"><code>{{ name }}</code><b>{{ n }}</b></div>{% endfor %}
+<hr><h3>Типы масок по диалогам</h3>
+{% for k,n in metrics.masks.items %}<span class="pill">{{ k }} · {{ n }}</span> {% empty %}<small>Нет масок</small>{% endfor %}
+<hr><h3>Домены, языки и теги</h3>
+{% for k,n in metrics.domains.items %}<span class="pill">{{ k }} · {{ n }}</span> {% endfor %}
+{% for k,n in metrics.tags.items %}<span class="pill">#{{ k }} · {{ n }}</span> {% endfor %}
+{% for k,n in metrics.languages.items %}<span class="pill">{{ k }} · {{ n }}</span> {% endfor %}
+</section></div>
+<section class="card">
+<div class="spread"><h2>Фоновые задания</h2><a href="/?tab=dashboard">Обновить</a></div>
+{% for job in jobs %}
+<div class="job spread"><strong>#{{ job.pk }} · {% if job.kind == 'import' %}Импорт{% elif job.kind == 'semantic' %}Индекс{% else %}Отчёт{% endif %}</strong>
+<small>{{ job.created|date:"d.m H:i:s" }} · {{ job.author }}</small>
+{% if job.status == 'done' %}
+{% if job.kind == 'quality' %}<span>{% if job.stale %}Данные изменились{% else %}Готово{% endif %} · {{ job.result.total }} записей</span><a href="/quality/{{ job.pk }}/">Скачать JSON ↓</a>
+{% elif job.kind == 'semantic' %}<a href="/?tab=semantic">В индексе {{ job.result.indexed }} · пар {{ job.result.pairs }}</a>
+{% else %}Партия №{{ job.result.batch }} · {{ job.result.rows }} строк · карантин {{ job.result.summary.quarantine }} · копии {{ job.result.summary.duplicates }}{% endif %}
+{% elif job.status == 'failed' %}<span class="warn">Ошибка · {{ job.result.error }}</span>
+{% else %}<span class="queued">В очереди или выполняется · попыток {{ job.attempts }}</span>{% endif %}</div>
+{% empty %}<p>Здесь появятся последние 10 заданий. Отчёты сохраняют показатели на момент проверки.</p>{% endfor %}
+</section>
+</main>
+<script>if(document.querySelector('.queued'))setTimeout(()=>location.reload(),4000);</script>

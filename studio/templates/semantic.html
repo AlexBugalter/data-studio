@@ -1,0 +1,40 @@
+<main class="page">
+<section class="card">
+<div class="spread"><h1>Поиск по смыслу</h1><span class="pill">В индексе · {{ index_count }}</span></div>
+<p>MiniLM сопоставляет вопросы на разных языках. Очистка и поиск выполняются на этом компьютере.</p>
+<form id="meaning" action="/api/v1/projects/{{ project.pk }}/search/" method="post">{% csrf_token %}
+<label>Формулировка вопроса<input name="query" maxlength="4096" required placeholder="Например, можно ли поменять адрес заказа?"></label>
+<button {% if not index_count %}disabled{% endif %}>Искать</button>
+</form>
+<div id="results" aria-live="polite"></div>
+{% if editor %}<hr><form method="post" action="/action/">{% csrf_token %}
+<div class="spread"><span>После импорта и правок обновите индекс.</span><button class="secondary" name="op" value="semantic">Обновить индекс</button></div></form>{% endif %}
+</section>
+<h2>Кандидаты в дубликаты · {{ pair_page.paginator.count }}</h2>
+<p>Порог косинусного сходства — 0,80. Обе записи сохраняются и проверяются вместе. Если вопросы различаются по смыслу, снимите эту связь.</p>
+{% for match in pair_page %}
+<section class="card"><div class="spread"><span class="pill">Сходство {{ match.score|floatformat:3 }}</span>
+{% if editor %}<form method="post" action="/action/">{% csrf_token %}<input type="hidden" name="pair" value="{{ match.pk }}"><button class="secondary" name="op" value="dismiss">Разный смысл</button></form>{% endif %}</div>
+<a href="/?id={{ match.left.item_id }}">#{{ match.left.item_id }} · {{ match.left.preview }}</a><hr>
+<a href="/?id={{ match.right.item_id }}">#{{ match.right.item_id }} · {{ match.right.preview }}</a></section>
+{% empty %}<p>Нет найденных пар. Проверьте состояние индексации на Dashboard.</p>{% endfor %}
+<div class="spread">{% if pair_page.has_previous %}<a href="?tab=semantic&page={{ pair_page.previous_page_number }}">← Назад</a>{% endif %}<span>{{ pair_page.number }} / {{ pair_page.paginator.num_pages }}</span>
+{% if pair_page.has_next %}<a href="?tab=semantic&page={{ pair_page.next_page_number }}">Вперёд →</a>{% endif %}</div>
+</main>
+<script>
+const form=document.querySelector('#meaning'),results=document.querySelector('#results');
+form.onsubmit=async e=>{
+ e.preventDefault();results.textContent='Поиск…';
+ try{
+ const response=await fetch(form.action,{method:'POST',body:new FormData(form)});
+ const obj=await response.json();
+ results.textContent=obj.error||'';
+ for(const r of obj.results||[]){
+ const link=document.createElement('a');
+ link.href='/?id='+r.id;
+ link.textContent=r.score.toFixed(3)+' · #'+r.id+' · '+r.question;
+ results.append(document.createElement('hr'),link);
+ }
+ }catch{results.textContent='Не удалось выполнить поиск. Проверьте вход и состояние индекса.'}
+};
+</script>

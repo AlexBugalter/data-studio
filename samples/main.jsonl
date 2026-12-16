@@ -1,0 +1,44 @@
+{"messages":[{"role":"user","content":"Как изменить адрес доставки?"},{"role":"assistant","content":"Заказ уже отправлен?"},{"role":"user","content":"Нет."},{"role":"assistant","content":"Откройте заказ и выберите «Изменить адрес»."}]}
+{"messages":[{"role":"user","content":"Як відкрити звіт?"},{"role":"assistant","content":"Який саме?"},{"role":"user","content":"За місяць."},{"role":"assistant","content":"Виберіть місяць у меню звітів."}]}
+{"messages":[{"role":"user","content":"How do I sort a list?"},{"role":"assistant","content":"In Python?"},{"role":"user","content":"Yes."},{"role":"assistant","content":"Use sorted(items) to return a new list."}]}
+{"messages":[{"role":"user","content":"Как сделать цикл?"},{"role":"assistant","content":"На каком языке?"},{"role":"user","content":"Python."},{"role":"assistant","content":"for i in range(3):\n    print(i)"}]}
+{"messages":[{"role":"user","content":"Как найти площадь?"},{"role":"assistant","content":"Какой фигуры?"},{"role":"user","content":"Квадрата."},{"role":"assistant","content":"Возведите длину стороны в квадрат."}]}
+{"messages":[{"role":"user","content":"Сколько минут в часе?"},{"role":"assistant","content":"60."},{"role":"user","content":"А в двух?"},{"role":"assistant","content":"120."}]}
+{"messages":[{"role":"user","content":"Як знайти книгу?"},{"role":"assistant","content":"Пам’ятаєте назву?"},{"role":"user","content":"Так."},{"role":"assistant","content":"Введіть її в каталозі."}]}
+{"messages":[{"role":"user","content":"What is CSV?"},{"role":"assistant","content":"A text format for tabular data."},{"role":"user","content":"What separates fields?"},{"role":"assistant","content":"Typically a comma."}]}
+{"messages":[{"role":"user","content":"Как поменять тему?"},{"role":"assistant","content":"На телефоне?"},{"role":"user","content":"Да."},{"role":"assistant","content":"Откройте настройки оформления."}]}
+{"messages":[{"role":"user","content":"Как приготовить чай?"},{"role":"assistant","content":"Какой сорт?"},{"role":"user","content":"Чёрный."},{"role":"assistant","content":"Залейте горячей водой и дайте настояться."}]}
+{"messages":[{"role":"user","content":"Как добраться до музея?"},{"role":"assistant","content":"Откуда вы едете?"},{"role":"user","content":"С вокзала."},{"role":"assistant","content":"Уточните город и название музея."}]}
+{"messages":[{"role":"user","content":"Як зберегти файл?"},{"role":"assistant","content":"На комп’ютері?"},{"role":"user","content":"Так."},{"role":"assistant","content":"Натисніть Ctrl+S."}]}
+{"messages":[{"role":"user","content":"What is a triangle?"},{"role":"assistant","content":"A polygon with three sides."},{"role":"user","content":"How many vertices?"},{"role":"assistant","content":"Three."}]}
+{"messages":[{"role":"user","content":"Как удалить пустые строки?"},{"role":"assistant","content":"В таблице?"},{"role":"user","content":"Да."},{"role":"assistant","content":"Отфильтруйте пустые строки и удалите их."}]}
+{"messages":[{"role":"user","content":"Что означает UTC?"},{"role":"assistant","content":"Всемирное координированное время."},{"role":"user","content":"Меняется ли оно летом?"},{"role":"assistant","content":"Нет."}]}
+{"messages":[{"role":"user","content":"Почта: test01@example.invalid"},{"role":"assistant","content":"Данные получены. Запрос №1"}]}
+{"messages":[{"role":"user","content":"Email: test02@example.invalid"},{"role":"assistant","content":"Данные получены. Запрос №2"}]}
+{"messages":[{"role":"user","content":"Телефон: +380 00 123 4567"},{"role":"assistant","content":"Данные получены. Запрос №3"}]}
+{"messages":[{"role":"user","content":"Phone: +1 (202) 555-0148"},{"role":"assistant","content":"Данные получены. Запрос №4"}]}
+{"messages":[{"role":"user","content":"Ключ: sk-test-ABCDE123456"},{"role":"assistant","content":"Данные получены. Запрос №5"}]}
+{"messages":[{"role":"user","content":"Token: sk-test-xyz987654"},{"role":"assistant","content":"Данные получены. Запрос №6"}]}
+{"messages":[{"role":"user","content":"Меня зовут: Иван Примеров"},{"role":"assistant","content":"Данные получены. Запрос №7"}]}
+{"messages":[{"role":"user","content":"Мене звати: Олена Зразкова"},{"role":"assistant","content":"Данные получены. Запрос №8"}]}
+{"messages":[{"role":"user","content":"Адрес: ул. Тестовая, 42"},{"role":"assistant","content":"Данные получены. Запрос №9"}]}
+{"messages":[{"role":"user","content":"Адреса: вул. Умовна, 9"},{"role":"assistant","content":"Данные получены. Запрос №10"}]}
+{"messages":[{"role":"user","content":"Как изменить адрес доставки?"},{"role":"assistant","content":"Заказ уже отправлен?"},{"role":"user","content":"Нет."},{"role":"assistant","content":"Откройте заказ и выберите «Изменить адрес»."}]}
+{"messages":[{"role":"user","content":"Як відкрити звіт?"},{"role":"assistant","content":"Який саме?"},{"role":"user","content":"За місяць."},{"role":"assistant","content":"Виберіть місяць у меню звітів."}]}
+{"messages":[{"role":"user","content":"How do I sort a list?"},{"role":"assistant","content":"In Python?"},{"role":"user","content":"Yes."},{"role":"assistant","content":"Use sorted(items) to return a new list."}]}
+{"messages":[{"role":"user","content":"Как сделать цикл?"},{"role":"assistant","content":"На каком языке?"},{"role":"user","content":"Python."},{"role":"assistant","content":"for i in range(3):\n    print(i)"}]}
+{"messages":[{"role":"user","content":"Как найти площадь?"},{"role":"assistant","content":"Какой фигуры?"},{"role":"user","content":"Квадрата."},{"role":"assistant","content":"Возведите длину стороны в квадрат."}]}
+{"messages":[{"role":"user","content":"Как изменить адрес доставки?"},{"role":"assistant","content":"Заказ уже отправлен?"},{"role":"user","content":"Нет."},{"role":"assistant","content":"До отправки адрес можно изменить в карточке заказа."}]}
+{"messages":[{"role":"user","content":"Як відкрити звіт?"},{"role":"assistant","content":"Який саме?"},{"role":"user","content":"За місяць."},{"role":"assistant","content":"Оберіть звіти та період за місяць."}]}
+{"messages":[{"role":"user","content":"How do I sort a list?"},{"role":"assistant","content":"In Python?"},{"role":"user","content":"Yes."},{"role":"assistant","content":"Use items.sort() to sort in place."}]}
+{"messages":[{"role":"user","content":"Как сделать цикл?"},{"role":"assistant","content":"На каком языке?"},{"role":"user","content":"Python."},{"role":"assistant","content":"for x in range(5):\n    print(x)"}]}
+{"messages":[{"role":"user","content":"Как найти площадь фигуры?"},{"role":"assistant","content":"Какой фигуры?"},{"role":"user","content":"Квадрата."},{"role":"assistant","content":"Умножьте сторону на себя."}]}
+{"messages":[
+{"messages":[{"role":"user","content":""},{"role":"assistant","content":"OK"}]}
+{"messages":[{"role":"guest","content":"test"}]}
+{"messages":[{"role":"user","content":"test"},{"role":"assistant","content":42}]}
+{"messages":[{"role":"user"}]}
+{"messages":[{"role":"user","content":"Столица Франции?"},{"role":"user","content":"Париж."}]}
+{"messages":[{"role":"user","content":"Дважды два?"},{"role":"assistant","content":"Пять."}]}
+{"messages":[{"role":"user","content":"Назовите цвет неба в ясный день."},{"role":"assistant","content":"Голубой."}]}
+{"messages":[{"role":"user","content":"Столица Италии?"},{"role":"assistant","content":"Рим."}]}

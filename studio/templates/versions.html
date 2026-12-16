@@ -1,0 +1,112 @@
+<style>
+.versions{max-width:1190px;margin:auto;padding:0 3% 36px}
+.versions .columns{display:grid;grid-template-columns:1.55fr 1fr;gap:20px;align-items:start}
+.versions .columns>*{min-width:0}
+.versions .stats{display:flex;flex-wrap:wrap;gap:24px;margin:18px 0}
+.stats b{display:block;font-size:26px}
+.versions .statline{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:12px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.versions .statline>*{min-width:0}
+.versions code{overflow-wrap:anywhere;font-size:12px}
+.versions .split{display:flex;border-radius:6px;overflow:hidden;height:12px;margin:16px 0;gap:2px}
+.versions .split span{background:#149a80}
+.versions .split span+span{background:#668ccc}
+.versions .split span:last-child{background:#dc9955}
+.versions .key:before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:#149a80;margin-right:6px}
+.versions .key:nth-child(2):before{background:#668ccc}
+.versions .key:nth-child(3):before{background:#dc9955}
+.versions .picked{background:#eaf6f1}
+.versions .button{margin:8px 4px 8px 0}
+.versions .actionbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.versions summary{font-weight:600}
+.versions .trace{max-height:290px;overflow:auto}
+.versions .intro{border-top:4px solid #168b75}
+@media(max-width:850px){.versions .columns{display:block}.versions .card{padding:16px}.versions .stats{gap:12px}}
+</style>
+<main class="versions">
+<div class="columns">
+<div>
+<section class="card intro">
+{% if candidate %}
+<div class="spread"><h2>Кандидат v{{ candidate.number }}</h2>
+{% if status.stale %}<span class="warn">Устарел</span>{% elif status.ready %}<span class="pill">Можно выпускать</span>{% else %}<span class="warn">Ожидает проверки</span>{% endif %}</div>
+<p>{{ candidate.changelog }}</p>
+{% if status.stale %}<p>После фиксации изменились данные или разметка. Создайте нового кандидата.</p>
+{% else %}
+<small>Предварительный состав с учётом исключений</small>
+{% include "split.html" with counts=status.counts %}
+<div class="statline">Базовая выборка · {{ candidate.plan.rate }}% <b>{{ status.sampled }}</b></div>
+<div class="statline">Обязательно с учётом рисков <b>{{ status.required }}</b></div>
+<div class="statline">Осталось проверить <b>{{ status.queue|length }}</b></div>
+{% if status.critical %}<p class="warn">Критическое замечание. Назначена сплошная проверка партий · {{ status.critical }}</p>{% endif %}
+{% for msg in status.errors %}<p class="warn">{{ msg }}</p>{% endfor %}
+{% if status.queue %}<details><summary>Почему назначена проверка</summary>
+<div class="trace">{% for item in status.queue %}<div class="statline"><a href="/?review={{ candidate.pk }}&id={{ item.item }}">#{{ item.item }} · {{ item.reason }}</a><small>{% if item.critical %}Вся партия{% elif item.risks %}Риск{% else %}Базовая выборка{% endif %}</small></div>{% endfor %}</div></details><a class="button" href="/?review={{ candidate.pk }}">Открыть очередь · {{ status.queue|length }} →</a>{% endif %}
+{% if editor %}<form method="post" action="/action/">{% csrf_token %}<input type="hidden" name="build" value="{{ candidate.pk }}"><button name="op" value="publish" {% if not status.ready %}disabled{% endif %}>Выпустить v{{ candidate.number }}</button></form>{% endif %}
+{% endif %}
+{% else %}
+<h2>Подготовка версии</h2>
+<p>Сначала зафиксируйте состав. Студия распределит группы между выборками и назначит независимое ревью.</p>
+<p>Ориентир по числу групп — 80% Train, 10% Validation, 10% Test. Ранее назначенные группы сохраняют выборку. Источники для оценки всегда попадают в закрытый Test.</p>
+{% endif %}
+{% if editor %}
+<details {% if not candidate or status.stale %}open{% endif %}><summary>Новая версия</summary>
+<form method="post" action="/action/">{% csrf_token %}
+<label>Что изменилось<textarea name="description" rows="2" required maxlength="500" placeholder="Например, исправлены ответы по доставке"></textarea></label>
+<label>Базовая доля ревью, %<input type="number" min="10" max="20" name="rate" required value="15"></label>
+<p>Добавим все рискованные случаи и минимум один пример на сочетание источника, языка и домена. Остальные пройдут автоматическую проверку.</p>
+{% if candidate %}<p class="warn">Текущий кандидат будет закрыт. Решения по неизменённым редакциям сохранятся.</p>{% endif %}
+<button name="op" value="freeze">Зафиксировать состав</button>
+</form></details>
+{% endif %}
+</section>
+{% if detail %}
+<section class="card">
+<div class="spread"><h2>Версия v{{ detail.number }}</h2><small>{{ detail.released|date:"d.m.Y H:i" }} · {{ detail.publisher }}</small></div>
+<p>{{ detail.changelog }}</p>
+{% include "split.html" with counts=detail.manifest.counts %}
+<p>Проверено вручную · {{ detail.manifest.manual }} &nbsp; Исключено · {{ detail.manifest.excluded|length }}</p>
+<small>SHA-256 набора</small><br><code>{{ detail.manifest.data_hash }}</code>
+{% if detail.state == 'released' %}
+<div class="actionbar">{% if editor %}<a class="button" href="/versions/{{ detail.pk }}/training/">Train + Validation ↓</a><a href="/versions/{{ detail.pk }}/csv/">CSV ↓</a><a href="/versions/{{ detail.pk }}/json/">JSON ↓</a>
+<form method="post" action="/action/" onsubmit="return confirm('Закрыть оба пакета этой версии?')">{% csrf_token %}<input type="hidden" name="build" value="{{ detail.pk }}"><button class="danger" name="op" value="withdraw">Отозвать</button></form>
+{% else %}<a class="button" href="/versions/{{ detail.pk }}/holdout/">Закрытый Test ↓</a>{% endif %}</div>
+{% else %}<p class="warn">Версия отозвана. Оба пакета закрыты.</p>{% endif %}
+<details><summary>Домены и контрольные суммы</summary>
+{% for split,domains in detail.manifest.distribution.items %}<p><b>{{ split }}</b> · {% for name,n in domains.items %}{{ name }} ({{ n }}) {% endfor %}</p>{% endfor %}
+{% for split,key in detail.manifest.hashes.items %}<small>{{ split }} · SHA-256</small><p><code>{{ key }}</code></p>{% endfor %}</details>
+{% if diff %}
+<h3>Сравнение с v{{ diff.base.number }}</h3>
+<p>{% if diff.equal %}Хеши данных совпадают.{% else %}Данные различаются.{% endif %}</p>
+<form method="get"><input type="hidden" name="tab" value="export"><input type="hidden" name="version" value="{{ detail.pk }}">
+<select name="base" aria-label="Базовая версия" onchange="this.form.submit()">{% for b in versions %}{% if b.released and b.pk != detail.pk %}<option value="{{ b.pk }}" {% if b.pk == diff.base.pk %}selected{% endif %}>Сравнить с v{{ b.number }}</option>{% endif %}{% endfor %}</select></form>
+<div class="statline">Добавлено · {{ diff.added|length }} <small>{{ diff.added|join:", " }}</small></div>
+<div class="statline">Удалено · {{ diff.removed|length }} <small>{{ diff.removed|join:", " }}</small></div>
+<div class="statline">Изменено · {{ diff.edited|length }} <small>{{ diff.edited|join:", " }}</small></div>
+<div class="statline">Сменили выборку · {{ diff.moved|length }}</div>
+{% endif %}
+<details><summary>Состав и происхождение строк</summary><div class="trace">
+{% for row in detail.manifest.rows %}{% if not editor or row.split != "test" %}<div class="statline"><span>{{ row.split }} · {{ row.line }}</span><small>Партия {{ row.batch }} / строка {{ row.input_line }} · группа {{ row.group }}</small><a href="/?id={{ row.item }}">#{{ row.item }} · ред. {{ row.version }}</a><small>{% if row.decision %}Решение {{ row.decision }}{% else %}Автоматически{% endif %}</small></div>{% endif %}{% endfor %}
+</div></details></section>{% endif %}
+</div>
+<div>
+<section class="card"><h2>История версий</h2>
+{% for b in versions %}<div class="statline {% if detail.pk == b.pk %}picked{% endif %}">
+{% if b.released %}<a href="/?tab=export&version={{ b.pk }}"><b>v{{ b.number }}</b> · {{ b.changelog|truncatechars:36 }}</a>{% else %}<strong>v{{ b.number }}</strong>{% endif %}
+<small>{% if b.state == 'released' %}Выпущена{% elif b.state == 'draft' %}Кандидат{% elif b.state == 'revoked' %}Отозвана{% else %}Заменена{% endif %}</small></div>
+{% empty %}<p>Ещё нет версий</p>{% endfor %}</section>
+{% if editor %}
+<section class="card"><h2>Права источников</h2>
+{% for s in sources %}<form class="statline" method="post" action="/action/" onsubmit="return confirm('Отозвать источник и все связанные сборки?')">{% csrf_token %}
+<div>{{ s.name }}<br><small>{{ s.get_purpose_display }}</small></div>
+<input type="hidden" name="source" value="{{ s.pk }}">
+{% if s.revoked %}<small>Отозван</small>{% else %}<button class="danger" name="op" value="revoke">Отозвать</button>{% endif %}</form>{% endfor %}</section>
+{% if releases or not versions and not pending %}
+<section class="card"><h2>Прежний формат SFT</h2>
+{% if not versions and not pending %}<p>Сплошное ревью. Все выданные строки навсегда закрепятся за Train. Для разделения набора используйте новую версию.</p>
+<form method="post" action="/action/">{% csrf_token %}<button name="op" value="release" {% if not accepted or metrics.outstanding %}disabled{% endif %}>Собрать JSONL</button></form>{% endif %}
+{% for b in releases %}<p>№ {{ b.pk }} · {{ b.manifest|length }} строк</p>
+{% if b.revoked %}Отозвана{% else %}<a href="/release/{{ b.pk }}/?manifest">Манифест</a> <a class="button" href="/release/{{ b.pk }}/">Скачать JSONL</a>{% endif %}{% endfor %}</section>{% endif %}
+{% endif %}
+<section class="card"><h2>Журнал действий</h2><small>Последние 100 событий проекта</small><div class="trace">
+{% for ev in journal %}<div class="statline"><small>{{ ev.created|date:"d.m H:i" }} · {{ ev.actor }}</small><code>{{ ev.action }} #{{ ev.target }}</code></div>{% endfor %}</div></section>
+</div></div></main>

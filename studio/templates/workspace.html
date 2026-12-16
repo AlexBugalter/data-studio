@@ -1,0 +1,135 @@
+{% extends 'base.html' %}
+{% block body %}
+<header>
+<div class="logo"><i></i>Data Studio</div>
+<nav><a href="/?tab=dashboard" class="{% if tab == 'dashboard' %}on{% endif %}">Dashboard</a><a href="/" class="{% if tab == 'editor' %}on{% endif %}">Диалоги</a><a href="/?tab=semantic" class="{% if tab == 'semantic' %}on{% endif %}">Дубликаты</a>
+{% if editor %}
+<a href="/?tab=import" class="{% if tab == 'import' %}on{% endif %}">Импорт</a>{% endif %}
+<a href="/?tab=export" class="{% if tab == 'export' %}on{% endif %}">Выпуск</a>
+</nav>
+<span class="account">{% if editor %}Редактор{% else %}Ревьюер{% endif %} · {{ request.user }}</span>
+<form action="/logout/" method="post">{% csrf_token %}<button>Выйти</button></form>
+</header>
+{% for msg in messages %}<div class="notice {{ msg.tags }}">{{ msg }}</div>{% endfor %}
+<div class="bar"><h1>{{ project.name }}</h1><div class="row">
+<span>Всего <b>{{ total_rows }}</b></span><span>Без ручного решения <b>{{ pending }}</b></span>
+<span class="pill">Одобрено SFT · {{ accepted }}</span></div></div>
+{% if tab == 'semantic' %}{% include 'semantic.html' %}{% elif tab == 'dashboard' %}{% include 'dashboard.html' %}
+{% elif tab == 'import' and editor %}
+<main class="page"><form class="card" action="/action/" method="post" enctype="multipart/form-data">{% csrf_token %}
+<h1>Новый импорт</h1><p>Только синтетические диалоги. UTF-8 · JSON, JSONL, CSV и ZIP · до 50 000 диалогов и 64 МиБ. Архивы и файлы больше 1 МБ обрабатываются в фоне.</p>
+<label>Название источника<input name="name" maxlength="100" required></label>
+<label>Владелец<input name="owner" maxlength="100" required></label>
+<label>Разрешено использовать<select name="purpose"><option value="eval">Только для оценки</option><option value="sft">Для обучения</option></select></label>
+<label>Файл или архив<input type="file" name="file" accept=".jsonl,.ndjson,.txt,.csv,.json,.zip"></label>
+<details><summary>Сопоставление столбцов CSV</summary><p>Автоматически распознаются user/assistant, question/answer, messages или session_id,role,content. Разделители — запятая, точка с запятой и табуляция.</p>
+<label>Вопрос<input name="user"></label><label>Ответ<input name="assistant"></label><label>Инструкция<input name="system"></label></details>
+<label>Формат вставленного текста<select name="format"><option value="jsonl">JSONL</option><option value="json">JSON</option><option value="csv">CSV</option></select></label>
+<label>Или вставьте текст<textarea rows="5" name="text" placeholder='{"messages":[{"role":"user","content":"Дважды два?"},{"role":"assistant","content":"Четыре."}]}'></textarea></label>
+<label><input type="checkbox" name="consent" value="yes" required> Данные синтетические, права на обработку подтверждены</label>
+<p><label><input type="checkbox" name="background" value="1"> Обработать в фоне и показать результат на Dashboard</label></p>
+<div class="actions"><button name="op" value="import">Загрузить диалоги</button><button type="button" class="secondary" id="peek">Предпросмотр</button></div><pre id="sample"></pre></form></main>
+<script>
+document.querySelector('#peek').onclick=async e=>{
+ const form=e.target.form,body=new FormData(form),target=document.querySelector('#sample');
+ if(!form.reportValidity())return;
+ body.set('data',body.get('text'));body.delete('text');
+ body.set('mapping',JSON.stringify(Object.fromEntries(['user','assistant','system'].filter(k=>body.get(k)).map(k=>[k,body.get(k)]))));
+ target.textContent='Чтение…';
+ try{
+ const result=await (await fetch('/api/v1/projects/{{ project.pk }}/preview/',{method:'POST',body})).json();
+ target.textContent=result.error||result.results.map(row=>'№ '+row.row+' · '+row.reason+'\n'+row.messages.map(m=>m.role+' · '+m.content).join('\n')).join('\n\n');
+ }catch{target.textContent='Ошибка предпросмотра.'}
+};
+</script>
+{% elif tab == 'export' %}{% include 'versions.html' %}
+{% else %}
+{% if review %}<div class="notice">Обязательное ревью v{{ candidate.number }} · Осталось {{ status.queue|length }} <a href="/?tab=export">Вернуться к версии →</a></div>{% endif %}
+<main class="grid">
+<section class="queue">
+<div class="tools">
+<div class="spread"><h2>Диалоги</h2><small id="total">{{ rows|length }}</small></div>
+{% if page is not None %}<form id="server-filter" method="get">{% endif %}
+<input type="search" name="q" value="{{ request.GET.q }}" id="search" placeholder="Диалог, тег, домен, язык…" aria-label="Поиск">
+<div class="filters"><select id="filter" name="flag" aria-label="Фильтр"><option value="">Все статусы</option>{% for k,label,n in counts %}<option value="{{ k }}" {% if k == flag %}selected{% endif %}>{{ label }}{% if page is None %} · {{ n }}{% endif %}</option>{% endfor %}</select>
+<select id="source" name="source" aria-label="Источник"><option value="">Все источники</option>{% for s in sources %}<option value="{{ s.pk }}" {% if s.pk|stringformat:"s" == source %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></div>
+{% if page is not None %}<div class="spread"><button class="mini">Найти</button><small>{{ page.number }}/{{ page.paginator.num_pages }} · {{ page.paginator.count }}</small>
+{% if page.has_previous %}<a href="?{{ params }}&page={{ page.previous_page_number }}">←</a>{% endif %}{% if page.has_next %}<a href="?{{ params }}&page={{ page.next_page_number }}">→</a>{% endif %}</div></form>{% endif %}
+</div>
+{% for row in rows %}
+<a href="/?id={{ row.item_id }}{% if page is not None %}&{{ params }}&page={{ page.number }}{% endif %}{% if review %}&review={{ review }}{% endif %}" class="record {% if row.item_id == active.item_id %}active{% endif %}" data-source="{{ row.item.batch.source_id }}" data-tags="{{ row.flags|join:' ' }}" data-text="{{ row.domain }} {{ row.language }} {{ row.tags|join:' ' }} {% for m in row.data %}{{ m.content }} {% endfor %}">
+<small><span class="num">#{{ row.item_id|stringformat:"03d" }}</span>{{ row.state }}</small>
+<strong>{{ row.title|truncatechars:70 }}</strong>
+<span class="meta">{{ row.reason }} · {{ row.item.batch.source.name }}</span></a>
+{% endfor %}<p id="none" hidden style="padding:18px">Нет совпадений. Измените фильтры.</p></section>
+{% if active %}
+<section class="paper"><div class="spread"><h2>Диалог #{{ active.item_id|stringformat:"03d" }}</h2><span class="meta">Редакция {{ active.number }}</span></div>
+{% if active.state == 'Отозвано' %}<p>Источник отозван.</p>{% else %}
+<form id="edit" method="post" action="/action/">{% csrf_token %}
+<input type="hidden" name="item" value="{{ active.item_id }}"><input type="hidden" name="version" value="{{ active.number }}">
+{% if editor and not active.locked and active.data.0.role != 'system' %}
+<details><summary>+ Системная инструкция</summary><textarea name="system" aria-label="Системная инструкция" maxlength="16000"></textarea></details>{% endif %}
+<div id="thread">{% for m in active.messages %}
+<div class="msg {{ m.role }}">
+{% if editor and not active.locked %}
+<div class="controls"><select name="role" aria-label="Роль {{ forloop.counter }}">
+<option {% if m.role == 'user' %}selected{% endif %}>user</option>
+<option {% if m.role == 'assistant' %}selected{% endif %}>assistant</option>
+<option {% if m.role == 'system' %}selected{% endif %}>system</option></select>
+<select class="rating" name="rating" aria-label="Оценка ответа"><option value="">Оценка</option>{% for n in '12345' %}<option value="{{ n }}" {% if m.score|stringformat:"s" == n %}selected{% endif %}>{{ n }} / 5</option>{% endfor %}</select>
+<button type="button" data-move="up" title="Вверх">↑</button><button type="button" data-move="down" title="Вниз">↓</button><button type="button" data-move="delete" title="Удалить сообщение">×</button></div>
+<textarea name="content" aria-label="Сообщение {{ forloop.counter }}" maxlength="16000" rows="2" required>
+{{ m.content }}</textarea>
+{% else %}<span class="role">{{ m.role }}</span> {% if m.score %}{{ m.score }} / 5{% endif %}<pre>{{ m.content }}</pre>{% endif %}</div>
+{% empty %}<p class="warn">Карантин · {{ active.reason }}</p><p>Исправьте исходную строку и загрузите новую партию. Оригинал скрыт.</p>{% endfor %}
+</div>
+{% if editor and not active.locked %}
+<div class="actions"><button type="button" class="secondary" id="add">+ Сообщение</button><button type="button" class="secondary" id="clean">Проверить и очистить</button>
+<button type="button" class="secondary" id="undo">Отменить</button></div>
+<div class="warn" role="status" id="feedback"></div>
+<div class="actions"><button name="op" value="edit">Сохранить редакцию</button><small>Ctrl + Enter</small></div>{% endif %}
+</form>
+{% if related %}<details open><summary>Сопоставление с #{{ related.item_id }}</summary>
+{% for m in related.data %}<pre><b>{{ m.role }}</b> · {{ m.content }}</pre>{% endfor %}<a href="/?id={{ related.item_id }}">Открыть диалог →</a></details>{% endif %}
+{% for old in history %}<details class="history"><summary>Редакция {{ old.number }} → {{ active.number }} · {{ old.author }} · {{ old.created|date:"d.m H:i" }}</summary>
+<small>Прежние метки · {{ old.domain|default:"—" }} / {{ old.language|default:"—" }} / {{ old.tags|join:", "|default:"—" }}{% for index,score in old.ratings.items %} · Сообщение {{ index|add:"1" }} — {{ score }}/5{% endfor %}</small>
+{% for line in old.diff %}<pre class="{% if line.0 == '+' %}added{% elif line.0 == '-' %}removed{% endif %}">{{ line }}</pre>{% endfor %}
+{% if editor and not active.locked %}<button type="button" class="mini restore" data-target="{{ old.pk }}">Взять текст за основу</button>{{ old.data|json_script:old.pk }}{% endif %}</details>{% endfor %}
+{% endif %}</section>
+<section class="info">
+<h2>Проверка</h2><p class="{% if active.item.issue %}warn{% else %}pill{% endif %}">{{ active.reason }}</p>
+{% if active.masked %}<p>Скрыто значений · {{ active.masked }}</p>{% endif %}
+{% for warning in active.warnings %}<span class="warn">{{ warning }}</span> {% endfor %}
+{% if active.mask_types %}<p>{{ active.mask_types|join:", " }}</p>{% endif %}
+{% if active.state != 'Отозвано' %}
+{% if editor and not active.locked %}
+<div><h3>Разметка</h3>
+<label>Домен<input form="edit" name="domain" value="{{ active.domain }}" placeholder="Например, поддержка" maxlength="60"></label>
+<label>Язык<select form="edit" name="language"><option value="">Не указан</option>{% for k,label in languages.items %}<option value="{{ k }}" {% if k == active.language %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label>Теги через запятую<input form="edit" name="tags" value="{{ active.tags|join:', ' }}" placeholder="Доставка, возврат"></label></div>
+{% else %}<p>{{ active.domain }} {{ active.language }} {{ active.tags|join:", " }}</p>{% endif %}
+<div><h3>Комментарии · {{ notes|length }}</h3>
+{% for note in notes %}<small>{{ note.author }} · ред. {{ note.revision.number }} · {{ note.created|date:"d.m H:i" }}</small><pre>{{ note.body }}</pre>{% endfor %}
+<form action="/action/" method="post">{% csrf_token %}<input type="hidden" name="item" value="{{ active.item_id }}"><input type="hidden" name="version" value="{{ active.number }}"><textarea name="body" maxlength="1000" rows="2" required placeholder="Замечание к редакции"></textarea><button name="op" class="secondary" value="comment">Добавить комментарий</button></form></div>{% endif %}
+<details><summary>Происхождение · строка {{ active.item.line }}</summary>
+<small>Источник</small><p>{{ active.item.batch.source.name }}</p>
+{% if active.item.origin %}<small>Формат / исходная позиция</small><p>{{ active.item.origin.format }} / {{ active.item.origin.row }}</p>{% endif %}<small>Партия / строка</small><p>{{ active.item.batch_id }} / {{ active.item.line }}</p>
+<small>Владелец</small><p>{{ active.item.batch.source.owner }}</p>
+<small>Назначение</small><p>{{ active.item.batch.source.get_purpose_display }}</p>
+<small>Автор редакции</small><p>{{ active.author }} · {{ active.created|date:"d.m H:i" }}</p></details>
+<div id="review"><h3>{{ active.state }}</h3>
+{% if active.decision %}<p>{{ active.decision.reviewer }} · {{ active.decision.created|date:"d.m H:i" }}</p>{% endif %}
+{% if editor %}<p>Решение принимает ревьюер. После правки нужна новая проверка.</p>
+{% elif active.state == 'На проверке' %}
+<p>Проверьте точность ответа, порядок ролей и отсутствие личных данных.</p>
+<form method="post" action="/action/">{% csrf_token %}
+<input type="hidden" name="item" value="{{ active.item_id }}"><input type="hidden" name="version" value="{{ active.number }}">
+{% if review %}<input type="hidden" name="review" value="{{ candidate.pk }}">{% endif %}
+{% if not active.blocked %}<button name="op" value="accept">Принять и продолжить</button>{% endif %}
+<button class="secondary" name="op" value="reject">Исключить</button><button class="danger" name="op" value="critical" onclick="return confirm('Исключить строку и назначить полную проверку её партии?')">Критическая ошибка</button></form>{% endif %}</div>
+<small>Только синтетические данные</small>
+</section>
+{% else %}<section><h2>{% if total_rows %}Нет совпадений{% else %}Загрузите первый файл{% endif %}</h2><a href="/">Все записи</a></section>{% endif %}</main>
+<script>{% include "editor.js" %}</script>
+{% endif %}
+{% endblock %}

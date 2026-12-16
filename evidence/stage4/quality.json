@@ -1,0 +1,778 @@
+{
+  "good": 1,
+  "tags": {
+    "Заказ": 1,
+    "пример": 1
+  },
+  "flags": {
+    "low": 0,
+    "eval": 5,
+    "long": 0,
+    "risk": 0,
+    "notes": 1,
+    "order": 1,
+    "ready": 0,
+    "short": 7,
+    "edited": 1,
+    "masked": 10,
+    "repeat": 0,
+    "pending": 50,
+    "similar": 12,
+    "accepted": 0,
+    "rejected": 0,
+    "semantic": 0,
+    "duplicate": 5,
+    "quarantine": 5
+  },
+  "masks": {
+    "EMAIL": 2,
+    "PHONE": 2,
+    "TOKEN": 2,
+    "PERSON": 2,
+    "ADDRESS": 2
+  },
+  "rated": 1,
+  "roles": {
+    "user": 71,
+    "assistant": 69
+  },
+  "total": 50,
+  "answers": 69,
+  "domains": {
+    "Доставка": 1,
+    "Без домена": 49
+  },
+  "percent": 0.0,
+  "revoked": 0,
+  "sources": {
+    "Отзыв": 1,
+    "Оценка": 5,
+    "Основной корпус": 44
+  },
+  "findings": [
+    {
+      "item": 2250,
+      "line": 1,
+      "batch": 40,
+      "flags": [
+        "similar",
+        "edited",
+        "notes",
+        "pending"
+      ],
+      "reason": "Похожий вопрос",
+      "source": 39,
+      "blocked": false,
+      "revision": 2,
+      "mask_types": []
+    },
+    {
+      "item": 2251,
+      "line": 2,
+      "batch": 40,
+      "flags": [
+        "pending"
+      ],
+      "reason": "Без замечаний",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2252,
+      "line": 3,
+      "batch": 40,
+      "flags": [
+        "pending"
+      ],
+      "reason": "Без замечаний",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2253,
+      "line": 4,
+      "batch": 40,
+      "flags": [
+        "pending"
+      ],
+      "reason": "Без замечаний",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2254,
+      "line": 5,
+      "batch": 40,
+      "flags": [
+        "pending"
+      ],
+      "reason": "Без замечаний",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2255,
+      "line": 6,
+      "batch": 40,
+      "flags": [
+        "short",
+        "pending"
+      ],
+      "reason": "Без замечаний",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2256,
+      "line": 7,
+      "batch": 40,
+      "flags": [
+        "pending"
+      ],
+      "reason": "Без замечаний",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2257,
+      "line": 8,
+      "batch": 40,
+      "flags": [
+        "pending"
+      ],
+      "reason": "Без замечаний",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2258,
+      "line": 9,
+      "batch": 40,
+      "flags": [
+        "pending"
+      ],
+      "reason": "Без замечаний",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2259,
+      "line": 10,
+      "batch": 40,
+      "flags": [
+        "pending"
+      ],
+      "reason": "Без замечаний",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2260,
+      "line": 11,
+      "batch": 40,
+      "flags": [
+        "pending"
+      ],
+      "reason": "Без замечаний",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2261,
+      "line": 12,
+      "batch": 40,
+      "flags": [
+        "pending"
+      ],
+      "reason": "Без замечаний",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2262,
+      "line": 13,
+      "batch": 40,
+      "flags": [
+        "pending"
+      ],
+      "reason": "Без замечаний",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2263,
+      "line": 14,
+      "batch": 40,
+      "flags": [
+        "pending"
+      ],
+      "reason": "Без замечаний",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2264,
+      "line": 15,
+      "batch": 40,
+      "flags": [
+        "short",
+        "pending"
+      ],
+      "reason": "Без замечаний",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2265,
+      "line": 16,
+      "batch": 40,
+      "flags": [
+        "masked",
+        "pending"
+      ],
+      "reason": "Данные скрыты",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": [
+        "EMAIL"
+      ]
+    },
+    {
+      "item": 2266,
+      "line": 17,
+      "batch": 40,
+      "flags": [
+        "masked",
+        "pending"
+      ],
+      "reason": "Данные скрыты",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": [
+        "EMAIL"
+      ]
+    },
+    {
+      "item": 2267,
+      "line": 18,
+      "batch": 40,
+      "flags": [
+        "masked",
+        "pending"
+      ],
+      "reason": "Данные скрыты",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": [
+        "PHONE"
+      ]
+    },
+    {
+      "item": 2268,
+      "line": 19,
+      "batch": 40,
+      "flags": [
+        "masked",
+        "pending"
+      ],
+      "reason": "Данные скрыты",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": [
+        "PHONE"
+      ]
+    },
+    {
+      "item": 2269,
+      "line": 20,
+      "batch": 40,
+      "flags": [
+        "masked",
+        "pending"
+      ],
+      "reason": "Данные скрыты",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": [
+        "TOKEN"
+      ]
+    },
+    {
+      "item": 2270,
+      "line": 21,
+      "batch": 40,
+      "flags": [
+        "masked",
+        "pending"
+      ],
+      "reason": "Данные скрыты",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": [
+        "TOKEN"
+      ]
+    },
+    {
+      "item": 2271,
+      "line": 22,
+      "batch": 40,
+      "flags": [
+        "masked",
+        "pending"
+      ],
+      "reason": "Данные скрыты",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": [
+        "PERSON"
+      ]
+    },
+    {
+      "item": 2272,
+      "line": 23,
+      "batch": 40,
+      "flags": [
+        "similar",
+        "masked",
+        "pending"
+      ],
+      "reason": "Похожий вопрос",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": [
+        "PERSON"
+      ]
+    },
+    {
+      "item": 2273,
+      "line": 24,
+      "batch": 40,
+      "flags": [
+        "masked",
+        "pending"
+      ],
+      "reason": "Данные скрыты",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": [
+        "ADDRESS"
+      ]
+    },
+    {
+      "item": 2274,
+      "line": 25,
+      "batch": 40,
+      "flags": [
+        "similar",
+        "masked",
+        "pending"
+      ],
+      "reason": "Похожий вопрос",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": [
+        "ADDRESS"
+      ]
+    },
+    {
+      "item": 2275,
+      "line": 26,
+      "batch": 40,
+      "flags": [
+        "duplicate",
+        "pending"
+      ],
+      "reason": "Точная копия",
+      "source": 39,
+      "blocked": true,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2276,
+      "line": 27,
+      "batch": 40,
+      "flags": [
+        "duplicate",
+        "pending"
+      ],
+      "reason": "Точная копия",
+      "source": 39,
+      "blocked": true,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2277,
+      "line": 28,
+      "batch": 40,
+      "flags": [
+        "duplicate",
+        "pending"
+      ],
+      "reason": "Точная копия",
+      "source": 39,
+      "blocked": true,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2278,
+      "line": 29,
+      "batch": 40,
+      "flags": [
+        "duplicate",
+        "pending"
+      ],
+      "reason": "Точная копия",
+      "source": 39,
+      "blocked": true,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2279,
+      "line": 30,
+      "batch": 40,
+      "flags": [
+        "duplicate",
+        "pending"
+      ],
+      "reason": "Точная копия",
+      "source": 39,
+      "blocked": true,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2280,
+      "line": 31,
+      "batch": 40,
+      "flags": [
+        "similar",
+        "pending"
+      ],
+      "reason": "Похожий вопрос",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2281,
+      "line": 32,
+      "batch": 40,
+      "flags": [
+        "similar",
+        "pending"
+      ],
+      "reason": "Похожий вопрос",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2282,
+      "line": 33,
+      "batch": 40,
+      "flags": [
+        "similar",
+        "pending"
+      ],
+      "reason": "Похожий вопрос",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2283,
+      "line": 34,
+      "batch": 40,
+      "flags": [
+        "similar",
+        "pending"
+      ],
+      "reason": "Похожий вопрос",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2284,
+      "line": 35,
+      "batch": 40,
+      "flags": [
+        "similar",
+        "pending"
+      ],
+      "reason": "Похожий вопрос",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2285,
+      "line": 36,
+      "batch": 40,
+      "flags": [
+        "quarantine",
+        "pending"
+      ],
+      "reason": "Повреждённый JSON",
+      "source": 39,
+      "blocked": true,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2286,
+      "line": 37,
+      "batch": 40,
+      "flags": [
+        "quarantine",
+        "pending"
+      ],
+      "reason": "Пустое сообщение",
+      "source": 39,
+      "blocked": true,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2287,
+      "line": 38,
+      "batch": 40,
+      "flags": [
+        "quarantine",
+        "pending"
+      ],
+      "reason": "Неизвестная роль",
+      "source": 39,
+      "blocked": true,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2288,
+      "line": 39,
+      "batch": 40,
+      "flags": [
+        "quarantine",
+        "pending"
+      ],
+      "reason": "Неверный тип или размер",
+      "source": 39,
+      "blocked": true,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2289,
+      "line": 40,
+      "batch": 40,
+      "flags": [
+        "quarantine",
+        "pending"
+      ],
+      "reason": "Нет обязательного поля",
+      "source": 39,
+      "blocked": true,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2290,
+      "line": 41,
+      "batch": 40,
+      "flags": [
+        "order",
+        "pending"
+      ],
+      "reason": "Порядок ролей",
+      "source": 39,
+      "blocked": true,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2291,
+      "line": 42,
+      "batch": 40,
+      "flags": [
+        "short",
+        "pending"
+      ],
+      "reason": "Без замечаний",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2292,
+      "line": 43,
+      "batch": 40,
+      "flags": [
+        "pending"
+      ],
+      "reason": "Без замечаний",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2293,
+      "line": 44,
+      "batch": 40,
+      "flags": [
+        "short",
+        "pending"
+      ],
+      "reason": "Без замечаний",
+      "source": 39,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2294,
+      "line": 1,
+      "batch": 41,
+      "flags": [
+        "short",
+        "eval",
+        "pending"
+      ],
+      "reason": "Без замечаний",
+      "source": 40,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2295,
+      "line": 2,
+      "batch": 41,
+      "flags": [
+        "similar",
+        "short",
+        "eval",
+        "pending"
+      ],
+      "reason": "Похожий вопрос",
+      "source": 40,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2296,
+      "line": 3,
+      "batch": 41,
+      "flags": [
+        "similar",
+        "eval",
+        "pending"
+      ],
+      "reason": "Похожий вопрос",
+      "source": 40,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2297,
+      "line": 4,
+      "batch": 41,
+      "flags": [
+        "similar",
+        "eval",
+        "pending"
+      ],
+      "reason": "Похожий вопрос",
+      "source": 40,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2298,
+      "line": 5,
+      "batch": 41,
+      "flags": [
+        "similar",
+        "short",
+        "eval",
+        "pending"
+      ],
+      "reason": "Похожий вопрос",
+      "source": 40,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": []
+    },
+    {
+      "item": 2299,
+      "line": 1,
+      "batch": 42,
+      "flags": [
+        "pending"
+      ],
+      "reason": "Без замечаний",
+      "source": 41,
+      "blocked": false,
+      "revision": 1,
+      "mask_types": []
+    }
+  ],
+  "reviewed": 0,
+  "languages": {
+    "ru": 1,
+    "—": 49
+  },
+  "fingerprint": "d26fa7da62a7fca887139753492d8fd1c3073429ff0b5e43a4b8d651e40683d2",
+  "outstanding": 11
+}

@@ -1,0 +1,5 @@
+{"messages":[{"role":"user","content":"Переведи на английский слово «снег»."},{"role":"assistant","content":"Snow."}]}
+{"messages":[{"role":"user","content":"Переведи на английский слово «огонь»."},{"role":"assistant","content":"Fire."}]}
+{"messages":[{"role":"user","content":"Переведи на английский слово «вода»."},{"role":"assistant","content":"Water."}]}
+{"messages":[{"role":"user","content":"Переведи на английский слово «земля»."},{"role":"assistant","content":"Earth."}]}
+{"messages":[{"role":"user","content":"Переведи на английский слово «воздух»."},{"role":"assistant","content":"Air."}]}

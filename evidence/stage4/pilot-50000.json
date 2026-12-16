@@ -1,0 +1,99 @@
+{
+  "size": 50000,
+  "zip_bytes": 575732,
+  "import": {
+    "seconds": 31.843,
+    "peak_rss_mib": 611.5
+  },
+  "balance": {
+    "recipe": {
+      "format": "zip",
+      "mapping": {}
+    },
+    "counts": {
+      "clean": 67,
+      "similar": 48933,
+      "empty": 500,
+      "duplicate": 500
+    },
+    "formats": {
+      "json": 16666,
+      "jsonl": 16666,
+      "csv": 16668
+    },
+    "rows": 50000,
+    "quarantine": 500,
+    "duplicates": 500
+  },
+  "rows_per_second": 1570.2,
+  "semantic": {
+    "seconds": 173.301,
+    "peak_rss_mib": 738.2
+  },
+  "indexed": 49000,
+  "pairs": 38181,
+  "threshold": 0.8,
+  "model": "2c4055b12046f11709e9df2c122e59ffbdc2f900",
+  "quality": {
+    "seconds": 7.971,
+    "peak_rss_mib": 820.5
+  },
+  "api": {
+    "samples": 60,
+    "median_ms": 11.99,
+    "p95_ms": 16.48,
+    "peak_rss_mib": 541.0
+  },
+  "editor": {
+    "samples": 30,
+    "median_ms": 94.64,
+    "p95_ms": 165.4,
+    "peak_rss_mib": 541.3
+  },
+  "query": {
+    "samples": 20,
+    "median_ms": 8.93,
+    "p95_ms": 9.39,
+    "peak_rss_mib": 617.1
+  },
+  "first_query": {
+    "seconds": 0.841,
+    "peak_rss_mib": 602.9
+  },
+  "warm_query": {
+    "samples": 20,
+    "median_ms": 8.9,
+    "p95_ms": 9.73,
+    "peak_rss_mib": 594.3
+  },
+  "browser": {
+    "samples": 20,
+    "median_ms": 247.69,
+    "p95_ms": 290.95
+  },
+  "verified_by_format": {
+    "csv": {
+      "empty": 167,
+      "clean": 1,
+      "duplicate": 167,
+      "similar": 16333
+    },
+    "jsonl": {
+      "duplicate": 167,
+      "similar": 16332,
+      "empty": 167
+    },
+    "json": {
+      "clean": 66,
+      "duplicate": 166,
+      "empty": 166,
+      "similar": 16268
+    }
+  },
+  "baseline_query": {
+    "samples": 20,
+    "median_ms": 1318.64,
+    "p95_ms": 1519.13,
+    "peak_rss_mib": 677.3
+  }
+}

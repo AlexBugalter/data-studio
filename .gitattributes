@@ -1,0 +1,4 @@
+*.jsonl -text
+*.json -text
+*.py text eol=lf
+*.cmd text eol=crlf
