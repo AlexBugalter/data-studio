@@ -167,3 +167,17 @@ def test_full_batch(group, monkeypatch):
     jobs.enqueue(p, a, "import", args, raw + b"\n{}")
     assert jobs.run_one().status == "failed"
     assert Revision.objects.count() == 500
+
+
+def test_no_pairs_skips_revision_joins(group, monkeypatch):
+    from studio import semantic
+
+    p, a, *_ = group
+    ingest(p, a, "no-pairs", "owner", "sft", encode(pair("Sample")).encode())
+    rows = list(current(p))
+    assert rows
+    monkeypatch.setattr(
+        semantic, "pairs", lambda project: pytest.fail("unnecessary joins")
+    )
+    semantic.connect(p, rows)
+    assert rows[0].links == []

@@ -33,9 +33,15 @@ def pairs(project):
 
 
 def connect(project, rows):
-    by_pk = {r.pk: r for r in rows}
     for r in rows:
         r.links = []
+    # Avoid joining both revision histories before the first semantic scan.
+    if (
+        not rows
+        or not SemanticPair.objects.filter(project=project, dismissed=False).exists()
+    ):
+        return
+    by_pk = {r.pk: r for r in rows}
     for a, b in pairs(project).values_list("left_id", "right_id").iterator():
         if a in by_pk and b in by_pk:
             by_pk[a].links.append(by_pk[b].item_id)

@@ -50,6 +50,14 @@ def test_browser(live_server, tmp_path):
             return page
 
         page = login("editor")
+        colors = page.locator(
+            "header select[name=switch_project], header select[name=switch_project] option"
+        ).evaluate_all(
+            "els => els.map(e => [getComputedStyle(e).color, getComputedStyle(e).backgroundColor])"
+        )
+        assert len(colors) >= 2 and all(
+            fg != bg and bg == "rgb(255, 255, 255)" for fg, bg in colors
+        )
         assert page.locator(".record").count() == 50
         page.screenshot(path=str(out / "editor.png"))
         page.set_viewport_size({"width": 390, "height": 820})
@@ -232,3 +240,82 @@ def test_stage2_ui(live_server, tmp_path):
         )
         assert not errors
         browser.close()
+
+
+def test_preparation_browser(live_server, monkeypatch, tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from django.db import connections
+
+    from studio import inference_review as ai
+    from studio import jobs, services
+    from studio.checks import encode
+
+    p = Project.objects.create(name="Подготовка")
+    e = User.objects.create_user("prep-editor", password="test-only")
+    p.editors.add(e)
+    ingest(
+        p,
+        e,
+        "Арифметика",
+        "Studio",
+        "sft",
+        encode(
+            [
+                dict(role="user", content="17 + 23?"),
+                dict(role="assistant", content="50"),
+            ]
+        ).encode(),
+    )
+    monkeypatch.setattr(
+        ai,
+        "choices",
+        lambda p: {"local": dict(provider="Тест", label="Pilot", value="local")},
+    )
+    monkeypatch.setattr(
+        ai,
+        "infer",
+        lambda *a: dict(
+            score=5,
+            logical="Верно",
+            factual="Верно",
+            category="Арифметика",
+            tags=["сложение"],
+            answer="50, верно",
+        ),
+    )
+
+    def run():
+        try:
+            return jobs.run_one().status
+        finally:
+            connections.close_all()
+
+    with sync_playwright() as api:
+        browser = api.chromium.launch(channel="msedge", headless=True)
+        page = browser.new_page(viewport={"width": 1366, "height": 900})
+        page.set_default_timeout(7000)
+        page.goto(live_server.url + "/")
+        page.fill("[name=username]", e.username)
+        page.fill("[name=password]", "test-only")
+        page.click("button")
+        page.click("text=Проверить моделью")
+        page.click("text=Оценить и улучшить")
+        page.wait_for_selector("article .pill")
+        with ThreadPoolExecutor(1) as pool:
+            assert pool.submit(run).result() == "done"
+        page.reload()
+        assert page.input_value("textarea[name=answer]") == "40"
+        page.check("[name=dpo]")
+        page.screenshot(
+            path=Path(os.getenv("DS_PREP_REPORT", tmp_path)) / "preparation.png",
+            full_page=True,
+        )
+        page.click("text=Сохранить для ревью")
+        page.wait_for_selector("text=Сохранено · диалог")
+        page.set_viewport_size({"width": 390, "height": 844})
+        assert page.evaluate(
+            "document.documentElement.scrollWidth <= window.innerWidth"
+        )
+        browser.close()
+    assert services.current(p).get().data[-1]["content"] == "40"

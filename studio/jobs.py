@@ -11,7 +11,23 @@ from .services import Problem, access, current, event, ingest
 @transaction.atomic
 def enqueue(project, user, kind, args=None, raw=b""):
     access(project, user)
-    if kind not in ("import", "quality", "semantic") or len(raw) > MAX_BYTES:
+    if (
+        kind
+        not in (
+            "import",
+            "quality",
+            "semantic",
+            "experiment",
+            "prep",
+            "math",
+            "hf_import",
+            "python",
+            "pyreview",
+            "pyquality",
+            "pyverify",
+        )
+        or len(raw) > MAX_BYTES
+    ):
         raise Problem("Неверное задание или размер файла больше 64 МиБ.")
     job = Job.objects.create(
         project=project, author=user, kind=kind, args=args or {}, raw=raw
@@ -22,6 +38,38 @@ def enqueue(project, user, kind, args=None, raw=b""):
 
 def execute(job):
     access(job.project, job.author)
+    if job.kind == "pyverify":
+        from .python_independent import execute as verify_independent
+
+        return verify_independent(job)
+    if job.kind == "pyquality":
+        from .python_quality import execute as quality_python
+
+        return quality_python(job)
+    if job.kind == "pyreview":
+        from .python_review import execute as review_python
+
+        return review_python(job)
+    if job.kind == "python":
+        from .python_lab import execute as verify_python
+
+        return verify_python(job)
+    if job.kind == "hf_import":
+        from .hf_data import execute as import_hf
+
+        return import_hf(job)
+    if job.kind == "math":
+        from .math_center import execute as calculate
+
+        return calculate(job)
+    if job.kind == "prep":
+        from .preparation import execute as prepare
+
+        return prepare(job)
+    if job.kind == "experiment":
+        from .experiments import execute as run_experiment
+
+        return run_experiment(job.args)
     if job.kind == "semantic":
         return semantic.scan(job.project)
     if job.kind == "import":

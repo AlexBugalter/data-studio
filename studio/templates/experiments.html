@@ -1,0 +1,77 @@
+<style>
+header{gap:2%;flex-wrap:wrap}
+.lab{max-width:1220px;margin:auto;padding:24px 3%;overflow-wrap:anywhere}
+.labgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.labbody{display:grid;grid-template-columns:minmax(0,1fr) 265px;gap:20px;align-items:start}
+.lab .card{margin:0 0 16px;padding:22px;min-width:0}
+.lab .launch{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.launch select{flex:1;min-width:150px}
+.lab .historylink{display:block;padding:14px 8px;border-bottom:1px solid #dde6e5}
+.lab .current{background:#dff5ee}
+.lab .score{font-size:32px;display:block;margin:12px 0}
+.lab progress{width:100%;accent-color:#007965;height:14px}
+.lab .base progress{accent-color:#526ea4}
+.lab progress::-webkit-progress-bar{background:#e4eeec}
+.lab progress::-webkit-progress-value{background:#007965}
+.lab .base progress::-webkit-progress-value{background:#526ea4}
+.lab article{min-width:0}
+.lab .answer{font-size:23px;white-space:pre-wrap}
+.lab details{padding:12px 0}
+.lab summary{cursor:pointer}
+@media(max-width:800px){.labbody,.labgrid{grid-template-columns:minmax(0,1fr)}.lab .card{padding:15px}}
+</style>
+<main class="lab">
+<h1>Эксперименты</h1>
+<p>{{ project.name }} · Перевод с русского на английский · 20 синтетических заданий Validation</p>
+<div class="labbody"><article>
+{% if editor %}
+<section class="card">
+<h2>Baseline и Few-shot</h2>
+<p>Одна модель отвечает на каждый вопрос дважды. Во втором варианте к инструкции добавляются три примера.</p>
+<form method="post" class="launch">{% csrf_token %}
+<select name="model" required aria-label="Локальная модель">{% for value,label in options %}<option value="{{ value }}" {% if value == selected_model %}selected{% endif %}>{{ label }}</option>{% empty %}<option value="">Нет загруженных моделей</option>{% endfor %}</select>
+<button {% if not options %}disabled{% endif %}>Начать сравнение</button></form>
+{% for warning in warnings %}<p>{{ warning }}</p>{% endfor %}
+</section>
+{% endif %}
+{% if run %}
+<div class="spread"><h2>#{{ run.id }} · {{ run.server }}</h2><span class="pill">{{ run.model }}</span></div>
+{% if run.status == 'queued' %}<section class="card">Задание в очереди или выполняется…</section><script>setTimeout(()=>location.reload(),4000)</script>
+{% elif run.error %}<p class="notice">{{ run.error }}</p>
+{% else %}
+<section class="card">
+<div class="spread"><h2>Слепое ревью</h2><b>{{ run.reviewed }} / {{ run.total }}</b></div>
+<progress value="{{ run.reviewed }}" max="{{ run.total }}"></progress>
+{% if run.pair %}
+<p>{{ run.pair.domain }} · Переведите слово «{{ run.pair.word }}». Эталон <b>{{ run.pair.expected }}</b></p>
+<p>Выберите лучший перевод с заглавной буквы и точкой.</p>
+<form method="post" action="?tab=experiments&id={{ run.id }}">{% csrf_token %}<input type="hidden" name="op" value="vote"><input type="hidden" name="position" value="{{ run.reviewed }}">
+<div class="labgrid">{% for answer in run.pair.answers %}<div class="card"><p class="answer">{{ answer }}</p>
+<button name="choice" value="{% cycle 'A' 'B' %}">Ответ {% cycle 'A' 'B' %}</button></div>{% endfor %}</div>
+<button class="secondary" name="choice" value="tie">Равноценны</button>
+<button class="secondary" name="choice" value="neither">Оба ошибочны</button></form>
+{% elif run.human %}<p>Baseline · {{ run.human.baseline }} &nbsp; Few-shot · {{ run.human.few_shot }} &nbsp; Ничьи · {{ run.human.tie }} &nbsp; Оба ошибочны · {{ run.human.neither }}</p>
+{% else %}<p>Независимый ревьюер может продолжить проверку в своём профиле.</p>{% endif %}
+</section>
+{% if run.metrics %}
+<h2>Точное совпадение с эталоном</h2>
+<div class="labgrid">
+{% for key,metric in run.metrics.items %}{% if key != 'pairs' %}
+<section class="card {% if key == 'baseline' %}base{% endif %}"><b>{% if key == 'baseline' %}Baseline{% else %}Few-shot{% endif %}</b>
+<strong class="score">{{ metric.success }} / {{ metric.n }}</strong>
+<progress value="{{ metric.success }}" max="{{ metric.n }}"></progress>
+<p>Ошибки оформления · {{ metric.errors.format }}<br>Другие расхождения · {{ metric.errors.other }}</p>
+<p>Токенов · {{ metric.tokens }}<br>На точный ответ · {{ metric.tokens_per_success|default_if_none:"—" }}<br>Задержка p95 · {{ metric.p95_ms }} мс</p>
+{% for d,n in metric.by_domain.items %}<div class="spread"><span>{{ d }}</span><b>{{ n }} / 5</b></div><progress max="5" value="{{ n }}"></progress>{% endfor %}
+</section>{% endif %}{% endfor %}
+</div>
+<section class="card"><h2>Ответы по заданиям</h2>
+<p>Few-shot · побед {{ run.metrics.pairs.wins }} · ничьих {{ run.metrics.pairs.ties }} · поражений {{ run.metrics.pairs.losses }}</p>
+{% for item in run.rows %}<details><summary>{{ item.word }} → {{ item.expected }}</summary>
+<p>Baseline · {{ item.usage.baseline.answer }}</p><p>Few-shot · {{ item.usage.few_shot.answer }}</p></details>{% endfor %}
+<a href="/api/v1/projects/{{ project.pk }}/experiments/{{ run.id }}/results/" target="_blank">Открыть отчёт JSON ↗</a></section>
+{% endif %}{% endif %}
+{% else %}<p>История появится после первого запуска.</p>{% endif %}
+</article><aside class="card"><h2>История</h2>
+{% for h in history %}<a class="historylink {% if run.id == h.id %}current{% endif %}" href="?tab=experiments&id={{ h.id }}"><b>#{{ h.id }} · {{ h.server }}</b><br>{{ h.model }}<br><small>{{ h.created|slice:":10" }} · {% if h.status == 'failed' %}Ошибка{% elif h.status == 'queued' %}В работе{% else %}Проверено {{ h.reviewed }}/20{% endif %}</small></a>{% empty %}<p>Нет запусков</p>{% endfor %}</aside></div>
+</main>

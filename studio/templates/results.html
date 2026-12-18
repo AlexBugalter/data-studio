@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block body %}
+<main class="page" style="max-width:1220px">
+<a href="/local/">← Локальный центр</a>
+<h1>Сравнение экспериментов</h1>
+<p>{{ project.name }} · Запуски сгруппированы по данным и ревизии модели. Внутри группы первым показан минимальный Validation Loss. Test не участвует в выборе.</p>
+{% for group in groups %}<section class="card">
+<h2>{{ group.0.model }}</h2>
+<small>{% if group.0.build_id %}Сборка v{{ group.0.build.number }}{% else %}Синтетическая проверка{% endif %} · {{ group.0.key.2|slice:":12" }}</small>
+<div style="overflow:auto">
+<table style="width:100%;text-align:left;border-spacing:12px;white-space:nowrap">
+<thead><tr><th>Запуск</th><th>Метод</th><th>Эпоха</th><th>Val Loss</th><th>Test Loss</th><th>Токены · доля</th><th>Ответы · точно</th><th>Сравнение</th></tr></thead>
+<tbody>{% for t in group %}
+<tr {% if forloop.first %}style="background:#e0f5ed"{% endif %}>
+<td><a href="/local/?task={{ t.pk }}">№ {{ t.pk }}</a></td><td>{{ t.config.engine|upper }}</td>
+<td>{{ t.point.epoch }}</td><td>{{ t.point.val_loss|floatformat:6 }}</td>
+<td>{{ t.score.adapter.loss|floatformat:6|default:"—" }}</td><td>{{ t.score.adapter.accuracy|floatformat:4|default:"—" }}</td>
+<td>{% if t.score.adapter.generated %}{{ t.score.adapter.matches }} / {{ t.score.adapter.generated }}{% else %}—{% endif %}</td>
+<td><a href="/training-lab/?a={{ t.run_id }}&amp;b={{ group.0.run_id }}">{% if forloop.first %}График{% else %}С лидером{% endif %}</a></td></tr>
+{% endfor %}</tbody></table></div></section>
+{% empty %}<section class="card">Завершённых обучений пока нет.</section>{% endfor %}
+<p>Оценку Test отдельно запускает ревьюер. Показана последняя завершённая оценка. Точное совпадение учитывает регистр и пунктуацию, пробельные символы нормализуются. Тексты ответов в отчёте не сохраняются.</p>
+</main>{% endblock %}

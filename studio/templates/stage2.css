@@ -43,3 +43,5 @@ meter::-webkit-meter-optimum-value{background:#279882}
 @media(max-width:800px){.dashgrid{grid-template-columns:1fr}.dash{padding:8px 12px}.tiles{grid-template-columns:1fr 1fr}.dash .card{padding:16px}.stat{grid-template-columns:1.6fr 1fr 25px}}
 @media(min-width:1001px){.grid{grid-template-columns:25% 1fr 25%}.grid .info{padding:16px 20px}.grid .paper{padding:22px 2.3vw}.grid .info>div{padding:10px 0}.grid .info p{margin-bottom:7px}}
 @media(max-width:1100px){header,nav{flex-wrap:wrap}nav{gap:4px 10px}nav a{padding:6px 5px}}#sample,#results,.page a{white-space:pre-wrap;overflow-wrap:anywhere}.page input[type=file]{max-width:100%}
+header{flex-wrap:wrap;column-gap:20px}header nav{flex-wrap:wrap;gap:6px}header select[name=switch_project]{max-width:min(230px,85vw)}
+header select[name=switch_project],header select[name=switch_project] option{color:var(--ink);background:white;color-scheme:light}header select[name=switch_project]{font-weight:600;width:auto;max-width:min(340px,85vw)}

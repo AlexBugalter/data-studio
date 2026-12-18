@@ -67,6 +67,12 @@
 <p>Проверено вручную · {{ detail.manifest.manual }} &nbsp; Исключено · {{ detail.manifest.excluded|length }}</p>
 <small>SHA-256 набора</small><br><code>{{ detail.manifest.data_hash }}</code>
 {% if detail.state == 'released' %}
+{% if editor %}
+<details><summary>Обучение в Google Colab · LoRA</summary>
+<p>Скачайте и распакуйте комплект версии v{{ detail.number }}. В Colab откройте train.ipynb, выберите GPU и запустите ячейки. Загрузите dataset.zip по запросу. Для передачи данных в Google нужны права на облачную обработку.</p>
+{% include 'settings.html' %}<div class="actionbar"><a class="button" href="/versions/{{ detail.pk }}/colab/">Быстрый старт · 1 эпоха ↓</a><a href="https://colab.research.google.com/" target="_blank" rel="noopener noreferrer">Открыть Colab ↗</a></div>
+</details>
+{% endif %}
 <div class="actionbar">{% if editor %}<a class="button" href="/versions/{{ detail.pk }}/training/">Train + Validation ↓</a><a href="/versions/{{ detail.pk }}/csv/">CSV ↓</a><a href="/versions/{{ detail.pk }}/json/">JSON ↓</a>
 <form method="post" action="/action/" onsubmit="return confirm('Закрыть оба пакета этой версии?')">{% csrf_token %}<input type="hidden" name="build" value="{{ detail.pk }}"><button class="danger" name="op" value="withdraw">Отозвать</button></form>
 {% else %}<a class="button" href="/versions/{{ detail.pk }}/holdout/">Закрытый Test ↓</a>{% endif %}</div>
@@ -110,3 +116,4 @@
 <section class="card"><h2>Журнал действий</h2><small>Последние 100 событий проекта</small><div class="trace">
 {% for ev in journal %}<div class="statline"><small>{{ ev.created|date:"d.m H:i" }} · {{ ev.actor }}</small><code>{{ ev.action }} #{{ ev.target }}</code></div>{% endfor %}</div></section>
 </div></div></main>
+

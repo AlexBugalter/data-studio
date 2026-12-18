@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block body %}
+<style>
+.talk{display:grid;grid-template-columns:265px minmax(0,1fr);max-width:1480px;margin:auto;overflow-wrap:anywhere}
+.talk aside{padding:22px 14px;background:white;border-right:1px solid var(--line);min-height:90vh}
+.talk main{min-width:0;padding:24px clamp(14px,3vw,48px)}
+.talk .row{flex-wrap:wrap;gap:8px}
+.talk a.thread{display:block;padding:12px;color:var(--ink);border-radius:8px;margin:5px 0}
+.talk a.thread:hover,.talk a.thread.current{background:var(--mint)}
+.talk small{display:block;color:var(--muted);margin:5px 0;font-size:13px}
+.talk aside .button{width:100%;text-align:center;margin-bottom:16px}
+.talk .question{background:#123c3e;color:white;padding:13px 18px;border-radius:14px 14px 3px 14px;margin:22px 0 14px auto;max-width:85%;white-space:pre-wrap;width:fit-content}
+.talk .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(315px,100%),1fr));gap:12px}
+.talk .card{min-width:0;padding:18px}
+.answer.selected{border-top:3px solid var(--accent)}
+.talk .answer button{padding:6px 10px;font-size:13px}
+.talk pre{font:16px/1.6 "Segoe UI",sans-serif}
+.talk details{margin:12px 0}
+.talk summary{font-weight:600}
+.talk select,.talk label{min-width:0;max-width:100%}
+.talk h1{font-size:23px}
+.talk label{font-size:14px;color:var(--muted)}
+.talk textarea{resize:vertical;min-height:82px;font-size:16px}
+.talk .empty{text-align:center;padding:42px 10px 22px}
+.talk .empty h1{font-size:28px}
+.talk .composer{border:1px solid #b3ccc5;box-shadow:0 4px 16px #102c2709}
+.talk .voted{background:var(--mint);color:var(--accent)}
+@media(max-width:850px){.talk{display:block}.talk aside{min-height:0;max-height:200px;overflow:auto;border-bottom:1px solid var(--line)}.talk main{padding-top:16px}}
+</style>
+{% include 'model_nav.html' %}
+<div class="talk"><aside>
+<a class="button" href="/talk/">＋ Новый чат</a><small>Мои диалоги · {{ project.name }}</small>
+{% for t in threads %}{% if not t.archived %}<a class="thread {% if chat.pk == t.pk %}current{% endif %}" href="/talk/{{ t.pk }}/#latest">{{ t.title|truncatechars:58 }}<small>{{ t.updated|date:"d.m · H:i" }}</small></a>{% endif %}{% endfor %}
+<details><summary>Архив</summary>{% for t in threads %}{% if t.archived %}<a class="thread" href="/talk/{{ t.pk }}/">{{ t.title }}</a>{% endif %}{% endfor %}</details>
+</aside><main>
+{% if chat.pk %}<div class="spread"><h1>{{ chat.title }}</h1>
+<form method="post">{% include 'chat_fields.html' %}{% if chat.archived %}<button name="action" value="restore">Восстановить</button>{% else %}<button class="secondary" name="action" value="archive">В архив</button>{% endif %}</form></div>
+{% if not chat.archived %}<details><summary>Название и инструкция</summary>
+<form method="post">{% include 'chat_fields.html' %}<input name="title" value="{{ chat.title }}" maxlength="100" required><button name="action" value="rename">Переименовать</button></form>
+<pre>{{ chat.system|default:"Без системной инструкции" }}</pre></details>{% endif %}
+{% else %}<div class="empty"><h1>Новый диалог</h1><p>Выберите одну модель или сравните ответы двух. В следующий запрос войдёт выбранный ответ.</p></div>{% endif %}
+{% for turn in chat.turns %}{% with idx=forloop.counter0 last=forloop.last %}
+<div class="question" {% if last %}id="latest"{% endif %}>{{ turn.prompt }}</div>
+<div class="choices">
+{% for a in turn.answers %}{% with pos=forloop.counter0 %}
+<section class="card answer {% if turn.choice == pos %}selected{% endif %}">
+<div class="spread"><b>{{ a.provider }}</b>{% if turn.choice == pos %}<span class="pill">В контексте</span>{% endif %}</div>
+<small>{{ a.model }}</small>
+{% if a.error %}<p class="warn">{{ a.error }}</p>{% else %}
+<pre>{{ a.correction|default:a.text }}</pre>
+{% if a.correction and a.correction != a.text %}<details><summary>Исходный ответ</summary><pre>{{ a.text }}</pre></details>{% endif %}
+<small>{{ a.ms }} мс · {{ a.tokens }} токенов {% if a.cut %}· достигнут лимит{% endif %}</small>
+{% if not chat.archived %}
+<form class="row" method="post">{% include 'chat_fields.html' %}
+<button class="{% if a.vote == 'up' %}voted{% else %}secondary{% endif %}" name="action" value="up">↑ Полезно</button>
+<button class="{% if a.vote == 'down' %}voted{% else %}secondary{% endif %}" name="action" value="down">↓ Ошибка</button>
+{% if last and turn.choice != pos %}<button name="action" value="choose">Продолжить с этим</button>{% endif %}</form>
+{% if a.item %}<p><a href="/?source={{ a.source }}&amp;id={{ a.item }}">В редакторе · № {{ a.item }} →</a></p><details><summary>Сохранённый ответ</summary><pre>{{ a.saved }}</pre></details>
+{% else %}
+<details><summary>{% if last %}Исправить или {% endif %}передать в датасет</summary>
+<form method="post">{% include 'chat_fields.html' %}
+<label>Итоговый ответ<textarea name="response" maxlength="16000" required>{{ a.correction|default:a.text }}</textarea></label>
+{% if last %}<button name="action" value="correct">Применить в чате</button>{% endif %}
+<p><small>В редактор попадёт история до этой реплики включительно. Для последнего вопроса выбранный вариант также станет продолжением чата.</small></p>
+<label>Владелец данных<input name="owner" maxlength="100" placeholder="Укажите владельца"></label>
+<label><input type="checkbox" name="consent" value="yes"> Подтверждаю право использовать этот диалог для обучения</label>
+<p><button name="action" value="promote">Передать в редактор</button></p></form></details>
+{% endif %}{% endif %}{% endif %}</section>
+{% endwith %}{% endfor %}</div>
+{% endwith %}{% endfor %}
+{% if not chat.archived %}
+{% if available %}
+<form class="card composer" method="post" id="composer">{% include 'chat_fields.html' %}
+<input type="hidden" name="action" value="send">
+<div class="choices">{% for slot in "12" %}<label>{% if slot == "1" %}Основная модель{% else %}Сравнить с{% endif %}
+<select name="{% if slot == '1' %}first{% else %}second{% endif %}">{% if slot == "2" %}<option value="">Без сравнения</option>{% endif %}
+{% for opt in available %}<option value="{{ opt.value }}" {% if slot == "1" and selected.0 == opt.value or slot == "2" and selected.1 == opt.value %}selected{% endif %}>{{ opt.provider }} · {{ opt.label }}</option>{% endfor %}</select></label>{% endfor %}</div>
+{% if not chat.pk %}<details><summary>Системная инструкция</summary><textarea name="system" maxlength="4000">{{ draft_system }}</textarea></details>{% endif %}
+<textarea name="prompt" required aria-label="Сообщение" placeholder="Введите сообщение…" maxlength="8000">{{ draft }}</textarea>
+<div class="spread"><small>Ctrl + Enter · история сохраняется в этом проекте</small><button>Отправить</button></div>
+<small>Не вводите секреты. Студия маскирует распознанные персональные данные перед запросом.</small></form>
+<script>
+const composer=document.querySelector('#composer')
+composer.elements.prompt.onkeydown=e=>{if(e.ctrlKey&&e.key==='Enter'){e.preventDefault();composer.requestSubmit()}}
+composer.onsubmit=()=>{let b=composer.querySelector('button');b.disabled=true;b.textContent='Модели отвечают…'}
+</script>
+{% else %}<div class="card">Нет загруженных моделей. <a href="/models/">Открыть центр моделей →</a></div>{% endif %}
+{% endif %}</main></div>{% endblock %}

@@ -1,0 +1,12 @@
+{% load l10n %}
+{% localize off %}
+<svg viewBox="0 0 500 244" role="img" aria-label="Метрики по эпохам">
+{% for y,label in chart.ticks %}<line x1="58" x2="474" y1="{{ y }}" y2="{{ y }}" stroke="#dbe5e2"/><text x="51" y="{{ y }}" dy="4" text-anchor="end">{{ label }}</text>{% endfor %}
+<text x="58" y="222">0</text><text x="266" y="241" text-anchor="middle">Эпоха</text><text x="474" y="222" text-anchor="end">{{ chart.end }}</text>
+{% for x,i in chart.epochs %}<text x="{{ x }}" y="222" text-anchor="middle">{{ i }}</text>{% endfor %}
+{% for line in chart.series %}
+<polyline fill="none" stroke="{{ line.color }}" stroke-width="2.5" {% if line.dashed %}stroke-dasharray="6 5"{% endif %} points="{% for dot in line.dots %}{{ dot.x }},{{ dot.y }} {% endfor %}"/>
+{% for dot in line.dots %}<circle cx="{{ dot.x }}" cy="{{ dot.y }}" r="{% if chart.end > 50 %}2{% else %}4{% endif %}" fill="{{ line.color }}"><title>Эпоха {{ dot.epoch }} · {{ dot.value }}</title></circle>{% endfor %}
+{% endfor %}
+</svg>
+{% endlocalize %}

@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+{% block body %}
+<style>
+.pybench{max-width:1160px;margin:30px auto;padding:0 16px 64px}
+.pybench section,.pybench article{border:1px solid var(--line);background:white;border-radius:14px;padding:20px;min-width:0;margin-bottom:15px}
+.pybench .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.pybench .spread{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.pybench h2,.pybench p,.pybench summary{overflow-wrap:anywhere}
+.pybench summary{cursor:pointer;padding:13px 0}
+.pybench details{border-top:1px solid var(--line)}
+.pybench .score{font-size:32px;letter-spacing:-1px;color:var(--accent)}
+.pybench .bad{color:#9d372f}
+.pybench pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--paper);padding:14px;border-radius:8px;max-height:390px;overflow:auto}
+.pybench progress{width:100%;accent-color:var(--accent)}
+.pybench .links{display:flex;gap:14px;flex-wrap:wrap;padding:12px 0}
+@media(max-width:730px){.pybench .cols{display:block}}
+</style>
+<header><strong>Data Studio · {{ project.name }}</strong><nav><a href="/python/verify/">Верификация</a><a href="/python/quality/">Контроль качества</a><a href="/">Диалоги</a><a href="/python/">Проверка Python</a><a href="/prep/">Подготовка</a></nav></header>
+<main class="pybench">
+<h1>Лаборатория Python · MBPP</h1>
+<p>Локальные модели · CPython WASI · {{ selected|length }} задач в проекте</p>
+{% for message in messages %}<article class="bad">{{ message }}</article>{% endfor %}
+<div class="cols">
+<section><h2>Слепое сравнение</h2>
+<p>Одна попытка на задачу. Модели получают условие, имя функции и число аргументов. Решения и содержимое тестов скрыты.</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}">
+<div class="cols"><label>Модель A<select name="first">{% for m in models %}<option>{{ m }}</option>{% endfor %}</select></label><label>Модель B<select name="second">{% for m in models %}<option {% if forloop.counter == 2 %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></label></div>
+<button name="mode" value="bench" {% if not selected or models|length < 2 %}disabled{% endif %}>Сравнить · {{ selected|length }}</button></form></section>
+<section><h2>Проверка ответа в проекте</h2>
+<form method="post">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}">
+<label>Задача<select name="revision">{% for r,s in selected %}<option value="{{ r.pk }}">MBPP {{ s.task_id }} · {{ s.text|truncatechars:58 }}</option>{% endfor %}</select></label>
+<label>Модель<select name="first">{% for m in models %}<option {% if forloop.counter == 2 %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
+<details><summary>Дополнительные условия для исправления</summary><label>До пяти проверок с однозначным результатом<textarea rows="4" name="extra" placeholder="assert prime_num(9) == False"></textarea></label><label><input type="checkbox" name="confirmed"> Я проверил ожидаемые результаты</label></details>
+<div class="links"><button name="mode" value="edges">Граничные тесты</button><button class="secondary" name="mode" value="fix">Исправить и проверить</button><button class="secondary" name="mode" value="audit">Граничные тесты всех эталонов</button></div></form>
+<small>Исправление создаётся только для ответа с ошибками. Применение требует ревью.</small></section></div>
+{% if job %}<section><div class="spread"><h2>Запуск №{{ job.pk }} · {{ job.args.models|join:" / " }}</h2><a href="?job={{ job.pk }}">Обновить</a></div>
+{% if job.status == 'queued' %}<p>В очереди или выполняется. Можно закрыть вкладку. Результат сохранится в журнале.</p>{% elif job.status == 'failed' %}<p class="bad">{{ job.result.error }}</p>{% endif %}
+{% if job.args.source %}<p><a href="?job={{ job.args.source }}">Сравнение №{{ job.args.source }}</a> · ответ {% if job.args.side %}B{% else %}A{% endif %}. Повторная проверка не меняет Pass@1.</p>{% endif %}
+{% if result %}<a href="?job={{ job.pk }}&download=1">Скачать результаты JSON ↓</a>{% endif %}
+{% if result.mode == 'bench' %}
+<p>Pass@1 · все тесты задачи пройдены с первой попытки. Обрезанные ответы и ошибки входят в знаменатель.</p>
+<div class="cols">{% for m in result.summary %}<article><strong>{{ m.name }}</strong><div class="score">{{ m.rate }}%</div>
+<progress max="{{ result.total }}" value="{{ m.passed }}"></progress>
+<p>Задачи {{ m.passed }}/{{ result.total }} · тесты {{ m.tests }}/{{ result.tests }} · медиана {{ m.median }} мс</p>
+<small>Лимит генерации · {{ m.truncated }} ответов. Первая ошибка по каждой задаче</small>
+<div class="links">{% for key,n in m.errors.items %}<span>{{ key }} · {{ n }}</span>{% endfor %}</div></article>{% endfor %}</div>
+<p>Время включает запуск интерпретаторов. Вложенность циклов и ветвления — ориентиры для проверки алгоритма, не оценка сложности Big O.</p>
+<div class="links"><a href="?job={{ job.pk }}">Все {{ result.total }}</a><a href="?job={{ job.pk }}&filter=both">Обе · {{ result.counts.both }}</a><a href="?job={{ job.pk }}&filter=first">Только A · {{ result.counts.first }}</a><a href="?job={{ job.pk }}&filter=second">Только B · {{ result.counts.second }}</a><a href="?job={{ job.pk }}&filter=neither">Ни одна · {{ result.counts.neither }}</a></div>
+{% for r in result.rows %}{% if not filter or filter == r.outcome %}<details><summary>MBPP {{ r.task }} · {{ r.signature }} {% for a in r.answers %} · <strong {% if not a.ok %}class="bad"{% endif %}>{{ a.success }}/{{ a.checks|length }}</strong>{% endfor %}</summary>
+<p>{{ r.question }}</p><div class="cols">{% for a in r.answers %}<article><strong>{% if forloop.first %}A{% else %}B{% endif %} · {{ a.ms }} мс · {{ a.tokens }} токенов</strong>
+<p>Строк {{ a.stats.lines }} · глубина циклов {{ a.stats.loops|default_if_none:"—" }} · ветвлений {{ a.stats.branches|default_if_none:"—" }}</p>
+{% for c in a.checks %}<small {% if c.0 != "passed" %}class="bad"{% endif %}>{{ forloop.counter }}. {{ c.1 }} {% if c.2 %} · {{ c.0 }} {{ c.2 }}{% endif %}</small><br>{% endfor %}
+<pre>{{ a.code }}</pre>
+<form method="post">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}"><input type="hidden" name="source" value="{{ job.pk }}"><input type="hidden" name="side" value="{{ forloop.counter0 }}"><input type="hidden" name="revision" value="{{ r.revision }}">
+<label>Модель для повторной проверки<select name="first">{% for m in models %}<option {% if forloop.counter == 2 %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
+<div class="links"><button class="secondary" name="mode" value="edges">Граничные тесты</button>{% if not a.ok %}<button name="mode" value="fix">Исправить</button>{% endif %}</div></form></article>{% endfor %}</div><a href="/python/?item={{ r.item }}">Открыть исходный диалог</a></details>{% endif %}{% endfor %}
+{% elif result.mode == "audit" %}
+<h2>Аудит эталонов MBPP</h2>
+<p>Задач с новыми тестами {{ result.covered }}/{{ result.total }} · проверок {{ result.tests }} · расхождений {{ result.disputed }}</p>
+<p>Несогласие модели с эталоном требует ручной проверки. Оно не меняет Pass@1 и не доказывает ошибку эталона.</p>
+<div class="links"><a href="?job={{ job.pk }}">Все задачи</a><a href="?job={{ job.pk }}&filter=suspect">Расхождения · {{ result.suspect }}</a></div>
+{% for r in result.rows %}{% if not filter or r.suspect %}<details><summary>MBPP {{ r.task }} · {{ r.question }} {% if r.suspect %}<b class="bad">Проверить</b>{% endif %}</summary>
+{% for c in r.checks %}<pre {% if not c.valid %}class="bad"{% endif %}>{{ c.test }} · {{ c.error }}</pre>{% empty %}Модель не предложила новых допустимых проверок.{% endfor %}
+<a href="/python/?item={{ r.item }}">Открыть решение</a></details>{% endif %}{% endfor %}
+{% elif result.mode == "edges" %}<h3>MBPP {{ result.task }} · новые проверки</h3><p>Согласие с эталоном не гарантирует правильность теста. Спорные случаи проверьте вручную.</p>
+{% for check in result.checks %}<pre>{{ check.test }}</pre><p>{% if not check.valid %}Спорный тест · не прошёл на эталоне · ответ {% if check.ok %}прошёл{% else %}не прошёл{% endif %}{% elif check.ok %}Пройдено{% else %}Ошибка ответа · {{ check.error }}{% endif %}</p>{% endfor %}
+{% elif result.mode == "fix" %}<h3>MBPP {{ result.task }}</h3>{% if job.args.extra %}<pre>{{ job.args.extra|join:" · " }}</pre>{% endif %}<div class="cols"><article>Исходный вариант · {{ result.before.error }}<pre>{{ result.before.code }}</pre></article><article>Исправление · {{ result.after.success }}/{{ result.after.checks|length }} {{ result.after.error }}<pre>{{ result.after.code }}</pre></article></div>
+{% if result.after.ok and not job.args.source %}<form method="post">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}"><input type="hidden" name="job" value="{{ job.pk }}"><button name="mode" value="draft">Передать на ревью SFT / DPO</button></form>{% endif %}
+{% endif %}</section>{% endif %}
+<section><h2>Журнал</h2>{% for j in history %}<p><a href="?job={{ j.pk }}">№{{ j.pk }} · {{ j.created|date:"d.m.Y H:i" }} · {{ j.args.mode }} · {{ j.args.models|join:" / " }} · {{ j.status }}</a></p>{% empty %}Пока нет запусков.{% endfor %}</section></main>
+{% endblock %}

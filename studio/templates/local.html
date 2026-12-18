@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block body %}
+<style>
+.center{max-width:1180px;margin:24px auto;padding:0 3%}
+.center h1{font-size:clamp(24px,4vw,32px);margin:0;letter-spacing:-.03em}
+.center h2{font-size:18px;margin:0 0 12px}
+.center small,.center label{color:var(--muted);font-size:14px}
+.center .card{padding:18px;min-width:0}
+.center summary{font-weight:600}
+.center .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.center .metrics{background:#12393b;color:white;display:grid;grid-template-columns:2fr repeat(3,1fr);gap:18px;border-radius:12px;padding:22px;margin:16px 0}
+.metrics small{display:block;color:#a7d9ce}
+.metrics strong{font-size:20px;display:block;margin-top:5px}
+.center progress{width:100%;height:14px;accent-color:var(--accent)}
+.center .row{flex-wrap:wrap;gap:8px}
+.center .job{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding:14px 6px;flex-wrap:wrap}
+.job a{font-weight:600;margin-right:auto}
+.job.active{background:#edf8f5}
+.job button{font-size:13px;padding:7px 10px}
+.center .stop{background:white;color:#9f4221;border-color:#e0bcb0}
+.center svg{width:100%;display:block;fill:var(--muted);font:13px "Segoe UI"}
+.center select,.center input{color:var(--ink)}
+.center #estimate{display:block;width:fit-content}
+.center #launch label{display:block}
+.center details form.card{margin-bottom:0;border:none;padding:12px 0}
+@media(max-width:720px){.center .pair{display:block}.center .metrics{grid-template-columns:1fr 1fr}.metrics strong{font-size:16px}.center .card{padding:12px}}
+</style>
+<header><div class="logo"><i></i>Data Studio</div><nav><a href="/">Диалоги</a><a href="/training-lab/">Лаборатория</a><a href="/local/" class="on">Локальный центр</a>{% if editor %}<a href="/models/">Модели</a><a href="/talk/">Чат</a>{% endif %}</nav></header>
+<main class="center">
+<small>{{ project.name }} · {{ request.user }}</small>
+<div class="spread"><h1>Локальный центр обучения</h1><small id="sync">Обновление каждые 3 с</small></div>
+{% for m in messages %}<div class="notice warn">{{ m }}</div>{% endfor %}
+{% if editor %}<details class="card" style="margin-top:14px"><summary>＋ Новый запуск · LoRA / QLoRA</summary>
+{% include 'settings.html' with local_mode=True %}</details>{% else %}<p>Режим ревьюера · выберите завершённый запуск для оценки на Test.</p>{% endif %}
+{% include 'catalog.html' %}
+<div id="live">{% include 'local_status.html' %}</div>
+</main>
+<script>
+async function refresh(){
+ const live=document.querySelector('#live'), sync=document.querySelector('#sync')
+ try{
+ const url=new URL(location.href);url.searchParams.set('live','1')
+ const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(9000)})
+ if(!response.ok||response.redirected)throw Error()
+ const text=await response.text()
+ const doc=new DOMParser().parseFromString(text,'text/html')
+ if(doc.querySelector('[data-project]')?.dataset.project!==live.querySelector('[data-project]').dataset.project){location.reload();return}
+ if(!live.contains(document.activeElement))live.replaceChildren(...doc.body.children)
+ sync.textContent='Обновлено '+new Date().toLocaleTimeString()
+ }catch{sync.textContent='Нет обновлений · проверьте подключение'}
+ setTimeout(refresh,3000)
+}
+setTimeout(refresh,3000)
+</script>{% endblock %}

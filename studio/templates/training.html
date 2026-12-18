@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+{% block body %}
+<style>
+.lab{max-width:1180px;margin:28px auto;padding:0 4%}
+.lab h1{letter-spacing:-.03em;margin:0 0 6px;font-size:clamp(24px,4vw,34px)}
+.lab h2{font-size:18px;margin:0 0 10px}
+.lab .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.lab .card{min-width:0;padding:20px}
+.lab .row{align-items:end;flex-wrap:wrap}
+.lab label{flex:1;min-width:min(205px,100%);font-size:13px;color:var(--muted)}
+.lab input,.lab select{margin-bottom:0;color:var(--ink)}
+.lab small{display:block;color:var(--muted);font-size:13px}
+.lab b{display:block;font-size:22px;font-weight:600}
+.lab table{width:100%;text-align:right;font-variant-numeric:tabular-nums;font-size:13px}
+.lab th,.lab td{padding:6px 3px;border-bottom:1px solid var(--line)}
+.lab summary{font-weight:600}
+.lab svg{display:block;width:100%;font:13px "Segoe UI";fill:var(--muted)}
+.lab .notice{margin:12px 0}
+@media(max-width:760px){.lab .two{display:block}.lab .card{padding:14px}}
+</style>
+<header><div class="logo"><i></i>Data Studio</div><nav><a href="/">← Диалоги</a><a href="/?tab=experiments">Эксперименты</a><a class="on" href="/training-lab/">Лаборатория</a>{% if editor %}<a href="/models/">Модели</a><a href="/talk/">Чат</a>{% endif %}</nav></header>
+<main class="lab">
+<small>{{ project.name }} · Запусков в проекте · {{ options|length }}</small>
+<div class="spread"><h1>Лаборатория обучения</h1><a class="button" href="/local/">Локальный центр →</a></div>
+{% for msg in messages %}<div class="notice {{ msg.tags }}">{{ msg }}</div>{% endfor %}
+{% if editor %}
+<details class="card"><summary>Настроить обучение · Google Colab</summary>
+{% for detail in releases %}
+<details><summary>Сборка v{{ detail.number }}</summary>{% include 'settings.html' %}</details>
+{% empty %}<p>Сначала завершите проверку и <a href="/?tab=export">выпустите сборку</a>. Для обучения нужны Train и Validation.</p>{% endfor %}
+</details>
+<details class="card"><summary>Тестовый чат · сравнить две локальные модели</summary>
+<p>Укажите идентификаторы уже загруженных моделей. Запрос отправляется обоим локальным серверам, история не сохраняется.</p>
+<form method="post" action="/training-lab/compare/">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}">
+<div class="two">{% for i in "12" %}<div><label>Сервер {{ i }}<select name="server{{ i }}"><option value="lmstudio">LM Studio</option><option value="unsloth" {% if i == "2" %}selected{% endif %}>Unsloth</option></select></label><label>ID модели<input required name="model{{ i }}"></label></div>{% endfor %}</div>
+<label>Запрос<textarea required name="prompt" maxlength="4000"></textarea></label><button>Сравнить ответы</button></form></details>
+<details class="card" {% if not options %}open{% endif %}>
+<summary>Импорт из Google Colab или локального запуска</summary>
+<p>Выберите report.json до 512 КБ или ZIP адаптера до 64 МБ с report.json в корне. Без регистрации весов сохраняются только метрики и сведения о запуске.</p>
+<form class="row" method="post" enctype="multipart/form-data">{% csrf_token %}
+<input type="hidden" name="project" value="{{ project.pk }}">
+<label>Название запуска<input name="name" maxlength="100" placeholder="Например, Qwen · Colab"></label>
+<label>Отчёт или архив<input type="file" name="report" required accept=".json,.zip"></label>
+<label><input type="checkbox" name="register"> Сохранить лучший адаптер в проекте (ZIP этапа 7)</label>
+<button>Импортировать</button></form></details>
+{% endif %}
+{% if options %}
+<form class="card row">
+<label>Основной запуск<select name="a">{% for item in options %}<option value="{{ item.pk }}" {% if item.pk == runs.0.pk %}selected{% endif %}>#{{ item.pk }} · {{ item.name }}</option>{% endfor %}</select></label>
+<label>Сравнить с<select name="b"><option value="">Без сравнения</option>{% for item in options %}<option value="{{ item.pk }}" {% if item.pk == runs.1.pk %}selected{% endif %}>#{{ item.pk }} · {{ item.name }}</option>{% endfor %}</select></label>
+<button>Показать</button></form>
+{% if mismatch %}<div class="notice warn">Выборки Validation различаются или их хеш неизвестен. Прямое сравнение ненадёжно.</div>{% endif %}
+{% if runs %}
+<div class="two">
+{% for run in runs %}
+<section class="card" style="border-top:4px solid {{ run.color }}">
+<h2 style="color:{{ run.color }}">#{{ run.pk }} · {{ run.name }}</h2>
+<small>{{ run.report.model }} · Эпох · {{ run.last.epoch }} · {{ run.created|date:"d.m.Y H:i" }}</small>
+{% if run.report.counts %}<small>Диалоги · Train {{ run.report.counts.train }} / Validation {{ run.report.counts.validation }}</small>{% endif %}
+<div class="spread" style="margin:18px 0">
+<div><small>Validation Loss</small><b>{{ run.last.val_loss|floatformat:4 }}</b></div>
+<div><small>Accuracy · доля</small><b>{{ run.last.accuracy|floatformat:4|default:"—" }}</b></div>
+<div><small>Мин. Loss · эпоха {{ run.best.epoch }}</small><b>{{ run.best.val_loss|floatformat:4 }}</b></div></div>
+{% if run.selected %}<p class="pill">Лучший адаптер · эпоха {{ run.selected.epoch }} · Loss {{ run.selected.val_loss|floatformat:4 }}</p>
+<small>Выполнено {{ run.last.epoch }} из {{ run.report.planned }} · {% if run.report.stopped_early %}Early Stopping{% else %}Завершено{% endif %} · ожидание {{ run.report.patience }} · порог {{ run.report.min_delta }}</small>
+{% if run.registered %}<form action="/training-lab/adapters/{{ run.pk }}/" method="post" style="margin:14px 0">{% csrf_token %}
+{% if run.registered.archived %}<button name="state" value="restore">Вернуть из архива</button>{% else %}
+<a href="/training-lab/adapters/{{ run.pk }}/">Скачать LoRA · PEFT ↓</a> <button name="state" value="archive">В архив</button>{% endif %}</form>{% endif %}
+{% endif %}
+{% if run.alert %}<span class="warn">Возможное переобучение с эпохи {{ run.alert }}</span>
+{% elif run.enough %}<span class="pill">Признаков по правилу нет</span>
+{% else %}<small>Для проверки переобучения нужны метрики трёх эпох.</small>{% endif %}
+</section>{% endfor %}
+</div>
+<div class="two">
+<section class="card"><h2>Loss</h2><small>Сплошная — Validation · пунктир — Train</small>{% include 'curve.html' with chart=loss %}</section>
+<section class="card"><h2>Accuracy · %</h2><small>Доля верно предсказанных токенов ответа на Validation</small>
+{% if accuracy %}{% include 'curve.html' with chart=accuracy %}{% else %}<p>В отчёте нет Accuracy. Запустите обучение в обновлённом ноутбуке.</p>{% endif %}</section>
+</div>
+<p>Эпоха 0 — базовая модель. Предупреждение появляется, когда Train Loss снижается, а Validation Loss растёт два перехода подряд с общим ростом от 1%. Это сигнал для проверки, а не автоматическая остановка.</p>
+{% for run in runs %}<details class="card"><summary>По эпохам · {{ run.name }}</summary>
+<table><thead><tr><th>Эпоха</th><th>Train Loss</th><th>Val Loss</th><th>Accuracy (0–1)</th></tr></thead>
+<tbody>{% for p in run.report.history %}<tr><td>{{ p.epoch }}</td><td>{{ p.train_loss|floatformat:5|default:"—" }}</td><td>{{ p.val_loss|floatformat:5 }}</td><td>{{ p.accuracy|floatformat:5|default:"—" }}</td></tr>{% endfor %}</tbody></table>
+<small>SHA-256 Validation · {{ run.report.validation|default:"не указан" }}</small></details>{% endfor %}
+{% endif %}
+{% else %}<p>В этом проекте пока нет запусков. Отчёт создаётся в конце обучения в ноутбуке Data Studio.</p>{% endif %}
+</main>{% endblock %}
+
+

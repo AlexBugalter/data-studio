@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block body %}
+<style>
+.hub{max-width:1190px;margin:30px auto;padding:0 3%;overflow-wrap:anywhere}
+.hub .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.hub .card{min-width:0;padding:20px}
+.hub .row{flex-wrap:wrap;gap:10px}
+.hub .row select,.hub .row input{flex:1;min-width:0;margin:0}
+.hub .entry{border-top:1px solid var(--line);padding:15px 0 5px;display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.hub .entry>div{flex:1 1 255px;min-width:0}
+.hub .entry button{font-size:14px}
+.hub small{display:block;color:var(--muted);margin:4px 0}
+.hub h1{font-size:30px;letter-spacing:-1px;margin:0}
+.hub .machines{margin-top:20px}
+.hub .machine{border-top:4px solid #12846b}
+.hub .off{border-top-color:#d89f56}
+.hub .row button{white-space:normal}
+.hub .banner{margin:15px 0;color:var(--muted)}
+@media(max-width:760px){.hub .pair{display:block}.hub .row select,.hub .row input{flex-basis:100%}.hub .card{padding:15px}}
+</style>
+{% include 'model_nav.html' %}
+<main class="hub">
+<div class="spread"><h1>Центр моделей</h1><div class="row"><a href="/models/">Обновить</a><a class="button" href="/talk/">Открыть чат →</a></div></div>
+<div class="banner">{% if gpu %}{{ gpu.name }} · свободно {{ free }} из {{ gpu.total }} МиБ · {{ gpu.temp }} °C{% else %}Нет телеметрии NVIDIA{% endif %}</div>
+<div class="pair machines">
+{% for server in servers %}
+<section class="card machine {% if server.error %}off{% endif %}">
+<div class="spread"><h2>{{ server.label }}</h2><span class="{% if server.error %}warn{% else %}pill{% endif %}">{% if server.error %}Недоступен{% else %}Подключён{% endif %} · {{ server.port }}</span></div>
+{% if server.error %}{{ server.error }}{% else %}
+{% for instance in server.instances %}
+<div class="entry"><div><strong>{{ instance.label }}</strong><small>В памяти · {{ instance.id }}</small></div>
+<form method="post" onsubmit="return confirm('Выгрузить модель с общего локального сервера?')">{% csrf_token %}
+<input type="hidden" name="project" value="{{ project.pk }}"><input type="hidden" name="server" value="{{ server.server }}"><input type="hidden" name="model" value="{{ instance.id }}">
+{% if instance.id in server.blocked %}<small>Несколько экземпляров · управляйте в LM Studio</small>{% else %}<button class="danger" name="action" value="unload">Выгрузить</button>{% endif %}</form></div>
+{% empty %}<p>Нет доступных экземпляров в памяти.</p>{% endfor %}
+{% for id in server.inactive %}<form method="post">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}"><input type="hidden" name="server" value="{{ server.server }}"><input type="hidden" name="model" value="{{ id }}"><button class="danger" name="action" value="unload">Выгрузить недоступную модель {{ id }}</button></form>{% endfor %}
+{% if server.server == 'lmstudio' or not server.loaded %}
+<form class="row" method="post" style="margin-top:16px">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}"><input type="hidden" name="server" value="{{ server.server }}">
+<select name="model" aria-label="Модель для {{ server.label }}" required><option value="">Выберите модель</option>
+{% if server.server == 'lmstudio' %}{% for choice in server.choices %}<option value="{{ choice.key }}">{{ choice.title }}</option>{% endfor %}
+{% else %}{% for f in files %}<option value="gguf-{{ f.pk }}">№{{ f.pk }} · {{ f.config.model }} · {{ f.config.quant|default:"F16" }}</option>{% endfor %}
+{% for m in installed %}<option value="{{ m.id }}">{{ m.repo }} · {{ m.revision|slice:":8" }}</option>{% endfor %}{% endif %}
+</select><button name="action" value="load">Загрузить</button></form>
+{% else %}<small>Для смены модели сначала выгрузите текущую.</small>{% endif %}
+{% endif %}</section>
+{% endfor %}</div>
+<section class="card">
+<div class="spread"><h2>Модели GGUF</h2><a href="/local/">Очередь конвертации →</a></div>
+<small>Прогноз памяти включает размер файла и резерв 768 МиБ. Фактический расход зависит от контекста и числа параллельных запросов.</small>
+{% for f in files %}
+<div class="entry">
+<div><strong>№ {{ f.pk }} · {{ f.config.model }}</strong><small>Обучение №{{ f.source_id }} · {{ f.config.quant|default:"F16" }} · {{ f.progress.mib }} МиБ</small></div>
+<span class="{% if f.fits %}pill{% else %}warn{% endif %}">{% if f.fits %}Помещается по оценке{% elif free == None %}Память неизвестна{% else %}Мало свободной VRAM{% endif %} · ≈ {{ f.estimate }} МиБ</span>
+{% if not f.config.quant %}<form class="row" action="/local/" method="post">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}"><input type="hidden" name="task" value="{{ f.pk }}">
+<select name="quant" aria-label="Формат GGUF"><option>Q4_K_M</option><option>Q5_K_M</option><option>Q8_0</option></select>
+<button name="action" value="quantize">Квантовать</button></form>{% endif %}
+<a class="button secondary" href="/local/gguf/{{ f.pk }}/">Скачать ↓</a></div>
+{% empty %}<p>В разделе «Обучение» выберите завершённый запуск и нажмите «В GGUF F16».</p>{% endfor %}
+</section>
+<section class="card"><div class="spread"><h2>Базовые модели</h2><a href="/local/">Настроить обучение →</a></div>
+{% for m in installed %}<div class="entry"><div><strong>{{ m.repo }}</strong><small>{{ m.architecture }} · {{ m.size }} МиБ · {{ m.context }} токенов</small></div>
+<span class="{% if m.fits %}pill{% else %}warn{% endif %}">QLoRA · 2048 токенов · ≈ {{ m.estimate }} МиБ</span></div>{% endfor %}</section>
+<section class="card" id="search"><h2>Поиск на Hugging Face</h2>
+<form class="row" action="/models/#search"><input aria-label="Поиск моделей" name="q" maxlength="100" placeholder="Например, SmolLM2-135M-Instruct" value="{{ query }}" required><button>Найти</button></form>
+<small>Только публичные текстовые модели. Проверка файлов, архитектуры и шаблона чата завершится при установке. Проверьте лицензию в карточке модели.</small>
+{% for m in found %}<div class="entry"><div><a href="https://huggingface.co/{{ m.repo }}" target="_blank" rel="noopener noreferrer">{{ m.repo }} ↗</a><small>Скачиваний · {{ m.downloads }}</small></div>
+{% if m.supported %}<form action="/local/" method="post">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}"><input type="hidden" name="repo" value="{{ m.repo }}"><button name="action" value="download">Загрузить на диск</button></form>{% else %}<small>Нет полного комплекта SafeTensors</small>{% endif %}</div>
+{% empty %}{% if query %}<p>Нет результатов.</p>{% endif %}{% endfor %}
+</section></main>
+{% endblock %}
+

@@ -1,0 +1,50 @@
+<div data-project="{{ project.pk }}">
+{% if gpu %}
+<div class="metrics" data-free="{{ gpu.free }}">
+<div><small>GPU 0 · NVIDIA CUDA</small><strong>{{ gpu.name }}</strong></div>
+<div><small>Загрузка</small><strong>{{ gpu.util }} %</strong></div>
+<div><small>Память · МиБ</small><strong>{{ gpu.used }} / {{ gpu.total }}</strong></div>
+<div><small>Температура</small><strong>{{ gpu.temp }} °C</strong></div></div>
+{% else %}<p class="warn">Нет данных nvidia-smi. Проверьте драйвер NVIDIA.</p>{% endif %}
+{% if not online %}<p class="warn">Нет сигнала от обработчика GPU. Проверьте запуск через Start-Studio.cmd.</p>{% endif %}
+{% if not ready %}<p class="warn">Проверьте DS_TRAIN_PYTHON и наличие моделей в каталоге.</p>{% endif %}
+{% if focus %}
+<section class="card">
+<div class="spread"><h2>№ {{ focus.pk }} · {% if focus.config.kind == "download" %}Hugging Face{% elif focus.config.kind == "gguf" %}GGUF {{ focus.config.quant|default:"F16" }} · запуск № {{ focus.source_id }}{% elif focus.source_id %}Test для запуска № {{ focus.source_id }}{% else %}{{ focus.config.engine|upper }} · {{ focus.config.epochs }} эпох макс.{% endif %}</h2>
+<span class="pill">{{ focus.label }}</span></div>
+<small>{{ focus.config.model|default:"Qwen/Qwen2.5-0.5B-Instruct" }} · {% if focus.config.kind == "download" %}{{ focus.progress.file }}{% if focus.status == "done" %}<a href="/local/">Обновить каталог</a>{% endif %}{% elif focus.build_id %}Сборка v{{ focus.build.number }}{% else %}Синтетическая проверка · 12 Train / 4 Validation / 4 Test{% endif %}</small>
+{% if focus.progress.total %}
+<progress max="100" value="{{ focus.percent }}"></progress>
+<div class="spread"><small>{% if focus.config.kind == "download" %}Байты{% elif focus.config.kind == "gguf" %}Экспорт{% elif focus.source_id %}Примеры · база и адаптер{% else %}Шаги оптимизатора{% endif %} · {{ focus.progress.steps|default:0 }} / {{ focus.progress.total }}</small><b>{{ focus.percent }} %</b></div>
+{% endif %}
+{% if focus.progress.history %}{% with point=focus.progress.history|last %}<p>Эпоха {{ point.epoch }} · Validation Loss {{ point.val_loss|floatformat:6 }} · Accuracy {{ point.accuracy|floatformat:4 }}</p>{% endwith %}{% endif %}
+{% if focus.config.kind == "gguf" and focus.status == "done" and editor %}<p><a class="button" href="/local/gguf/{{ focus.pk }}/">Скачать GGUF {{ focus.config.quant|default:"F16" }} · {{ focus.progress.mib }} МиБ</a></p><small>SHA-256 · {{ focus.progress.checksum }}</small>{% endif %}
+{% if focus.error %}<p class="warn">{{ focus.error }}</p>{% endif %}
+{% if focus.status == 'paused' %}<p>Вычисления приостановлены. Модель остаётся в памяти GPU до продолжения или остановки.</p>{% endif %}
+{% if focus.run_id %}<a href="/training-lab/?a={{ focus.run_id }}">Лучший адаптер · открыть в лаборатории →</a>{% endif %}
+{% if focus.progress.adapter and focus.status == 'done' %}
+<div class="pair"><div><h3>Базовая модель</h3>Loss {{ focus.progress.base.loss|floatformat:6 }} · Accuracy {{ focus.progress.base.accuracy|floatformat:4 }}</div>
+<div><h3>Лучший адаптер</h3>Loss {{ focus.progress.adapter.loss|floatformat:6 }} · Accuracy {{ focus.progress.adapter.accuracy|floatformat:4 }}</div></div>
+{% if focus.progress.adapter.generated %}<p>Точные ответы · база {{ focus.progress.base.matches }}/{{ focus.progress.base.generated }} · адаптер {{ focus.progress.adapter.matches }}/{{ focus.progress.adapter.generated }}. Достигли лимита генерации · {{ focus.progress.base.truncated }} / {{ focus.progress.adapter.truncated }}.</p>{% endif %}
+<p>Test · {{ focus.progress.count }} диалогов · {{ focus.progress.base.tokens }} токенов ответа. Accuracy — доля правильно предсказанных токенов при известном контексте.</p>
+{% endif %}</section>
+{% if loss %}<div class="pair"><div class="card"><h2>Loss</h2><small>Validation — сплошная · Train — пунктир</small>{% include 'curve.html' with chart=loss %}</div>
+<div class="card"><h2>Accuracy · %</h2><small>Токены ответа · Validation</small>{% include 'curve.html' with chart=accuracy %}</div></div>{% endif %}
+{% endif %}
+<section class="card"><h2>Очередь и последние запуски</h2>
+{% for task in tasks %}
+<div class="job {% if focus.pk == task.pk %}active{% endif %}">
+<a href="?task={{ task.pk }}">№ {{ task.pk }} · {% if task.config.kind == "download" %}Загрузка{% elif task.config.kind == "gguf" %}GGUF {{ task.config.quant|default:"F16" }} № {{ task.source_id }}{% elif task.source_id %}Test № {{ task.source_id }}{% else %}{{ task.config.engine|upper }}{% endif %} · {{ task.config.model|default:"Qwen" }}{% if task.config.kind != "download" %} · {% if task.build_id %}v{{ task.build.number }}{% else %}Синтетика{% endif %}{% endif %}</a>
+<small>{{ task.created|date:"d.m H:i" }} · оператор № {{ task.author_id }}</small>
+<span class="{% if task.error %}warn{% else %}pill{% endif %}">{{ task.label }}</span>
+<form method="post" action="/local/" class="row">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}"><input type="hidden" name="task" value="{{ task.pk }}">
+{% if task.own %}
+{% if task.status == "running" and task.config.kind != "gguf" %}<button name="action" value="pause">Пауза</button>{% elif task.status == "paused" or task.status == "pausing" %}<button name="action" value="resume">Продолжить</button>{% endif %}
+{% if task.status == "queued" or task.status == "running" or task.status == "paused" or task.status == "pausing" %}<button class="stop" name="action" value="stop">Остановить</button>{% elif task.status == "failed" %}<button name="action" value="retry">Повторить</button>{% endif %}
+{% endif %}
+{% if editor and task.run_id and task.status == "done" %}<button name="action" value="gguf">В GGUF F16</button>{% endif %}
+{% if reviewer and task.run_id and task.status == "done" %}<button name="action" value="evaluate">Оценить на Test</button>{% endif %}
+</form></div>
+{% empty %}<p>Очередь пуста. Редактор может запустить проверку GPU без данных проекта.</p>{% endfor %}
+</section></div>
+

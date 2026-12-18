@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block body %}
+<style>
+.hf{max-width:1110px;margin:28px auto;padding:0 16px}
+.hf h1{margin-bottom:4px}.hf h2{margin-top:0}
+.hf .tabs,.hf .line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.hf .tabs{margin:20px 0;gap:6px}.hf .tabs a{padding:9px 14px;font-weight:600;border-radius:8px}
+.hf .tabs .chosen{background:#153736;color:white}
+.hf .line>label,.hf .line>.grow{flex:1;min-width:160px}
+.hf pre{background:#f3f7f6;padding:14px;max-height:330px;overflow:auto;font:14px/1.5 Consolas,monospace}
+.hf small{color:var(--muted)}.hf .item{padding:14px 0;border-top:1px solid var(--line)}
+.hf .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:16px}
+.hf .card{min-width:0}.hf label{display:block}.hf .notice{margin-bottom:14px}
+</style>
+<header><strong>Data Studio · {{ project.name }}</strong><nav><a href="/">Диалоги</a><a href="/models/">Модели</a><a href="/?tab=export">Сборки</a><a href="/training-lab/">Лаборатория</a></nav></header>
+<main class="hf">
+<h1>Hugging Face Hub</h1><small>Проект · {{ project.name }} · {{ request.user }}</small>
+<div class="tabs"><a href="/hf/" {% if tab == 'import' %}class="chosen"{% endif %}>Каталог и импорт</a><a href="?tab=publish" {% if tab == 'publish' %}class="chosen"{% endif %}>Публикация</a><a href="?tab=cloud" {% if tab == 'cloud' %}class="chosen"{% endif %}>Обучение · Jobs</a><a href="?tab=history" {% if tab == 'history' %}class="chosen"{% endif %}>Журнал и версии</a><a href="?tab=account" {% if diff %}<section class="card"><h2>{{ diff.repo }} · сравнение диалогов</h2>
+<p>{{ diff.old }} → {{ diff.new }}</p>
+<p>От строки {{ diff.offset }} · размер исходной выборки {{ diff.count }} · сейчас в разделе {{ diff.total }}</p>
+<strong>Совпали {{ diff.same }} · Добавлено {{ diff.added }} · Удалено {{ diff.removed }}</strong>
+<p>Лицензия · {{ diff.old_license }} → {{ diff.license }}</p>
+{% if diff.removed %}<p>Выбыли из выборки · {{ diff.old_indices|join:", " }}</p>{% endif %}
+{% if diff.added %}<p>Вошли в выборку · {{ diff.new_indices|join:", " }}</p>{% endif %}
+<small>Первые 30 индексов каждой группы с нуля. Изменённая реплика учитывается как удаление и добавление. Сравниваются исходные диалоги в пределах выборки без ручных правок. Проект не изменён.</small></section>{% endif %}
+{% if tab == 'account' %}class="chosen"{% endif %}>Доступ</a></div>
+{% for message in messages %}<p class="notice {{ message.tags }}">{{ message }}</p>{% endfor %}
+{% if diff %}<section class="card"><h2>{{ diff.repo }} · сравнение диалогов</h2>
+<p>{{ diff.old }} → {{ diff.new }}</p>
+<p>От строки {{ diff.offset }} · размер исходной выборки {{ diff.count }} · сейчас в разделе {{ diff.total }}</p>
+<strong>Совпали {{ diff.same }} · Добавлено {{ diff.added }} · Удалено {{ diff.removed }}</strong>
+<p>Лицензия · {{ diff.old_license }} → {{ diff.license }}</p>
+{% if diff.removed %}<p>Выбыли из выборки · {{ diff.old_indices|join:", " }}</p>{% endif %}
+{% if diff.added %}<p>Вошли в выборку · {{ diff.new_indices|join:", " }}</p>{% endif %}
+<small>Первые 30 индексов каждой группы с нуля. Изменённая реплика учитывается как удаление и добавление. Сравниваются исходные диалоги в пределах выборки без ручных правок. Проект не изменён.</small></section>{% endif %}
+{% if tab == 'account' %}
+<section class="card"><h2>Проверка доступа</h2><p>Для публичных наборов вход не нужен. Для записи используйте <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener">токен с минимальными правами</a>. Студия использует его для одного запроса и не записывает в журнал. Авторизация чата действует отдельно.</p>
+<form method="post">{% include 'hf_form.html' %}{% include 'hf_token.html' %}<button name="op" value="account">Проверить токен</button></form>
+{% if account %}<p class="pill">Доступ подтверждён · {{ account }}</p>{% endif %}</section>
+{% elif tab == 'publish' %}
+<section class="card"><h2>Выпуск версии на Hub</h2>
+<p>Студия создаёт новый репозиторий в вашем аккаунте или обновляет созданный здесь. Если на Hub есть сторонний коммит, обновление остановится.</p>
+<form method="post">{% include 'hf_form.html' %}
+<label>Материал<select required name="artifact"><option value="">Выберите артефакт</option>
+{% for b in builds %}<option value="dataset:{{ b.pk }}">Датасет · v{{ b.number }} · Train и Validation</option>{% endfor %}
+{% for a in adapters %}<option value="adapter:{{ a.run_id }}">LoRA · {{ a.run.name }} · #{{ a.run_id }}</option>{% endfor %}
+{% for t in ggufs %}<option value="gguf:{{ t.pk }}">GGUF · {{ t.config.model }} · #{{ t.pk }}</option>{% endfor %}</select></label>
+{% if not builds %}<p class="warn">Для публикации сначала <a href="/?tab=export">выпустите сборку</a>.</p>{% endif %}
+<label>Репозиторий<input name="repo" placeholder="автор/название" required></label>
+<div class="line"><label>Доступ<select name="visibility"><option value="private">Приватный</option><option value="public">Публичный для всех</option></select></label><label>Лицензия по правам источников<input name="license" placeholder="Например, cc-by-4.0"></label></div>
+<button name="op" value="plan">Подготовить карточку и файлы</button></form></section>
+{% if plan %}<section class="card"><h2>{{ plan.repo }} · {% if plan.private %}приватный{% else %}публичный{% endif %}</h2>
+<p>Родительский коммит · {{ plan.parent|default:"новый репозиторий" }}</p>
+{% for file,hash in plan.hashes.items %}<p><strong>{{ file }}</strong><br><small>SHA-256 · {{ hash }}</small></p>{% endfor %}
+<pre>{{ card }}</pre><form method="post">{% include 'hf_form.html' %}<input type="hidden" name="ticket" value="{{ ticket }}">
+<label>Повторите имя {{ plan.repo }}<input name="target" autocomplete="off" required></label>{% include 'hf_token.html' %}
+<p><label><input type="checkbox" name="confirm" required> Проверил права и разрешаю передачу перечисленных файлов {% if not plan.private %}в открытый доступ{% else %}в приватный репозиторий{% endif %}.</label></p>
+<button name="op" value="publish">Опубликовать на Hub</button></form></section>{% endif %}
+{% elif tab == 'cloud' %}
+<section class="card"><h2>Стоимость GPU</h2><p>Тарифы HF Jobs на 17.12.2026, USD/час · T4 0,40 · L4 0,80 · A10G 1,00</p>
+<form method="post">{% include 'hf_form.html' %}<div class="line"><label>GPU<select name="flavor"><option>t4-small</option><option>l4x1</option><option>a10g-small</option></select></label><label>Минуты<input type="number" min="10" max="360" name="minutes" value="30" required></label><label>Своя ставка, USD/час<input name="rate" type="number" step="0.000001" min="0.000001" placeholder="По тарифу GPU"></label></div><button name="op" value="estimate">Рассчитать без запуска</button></form>
+{% if quote %}<p class="pill">{{ quote.flavor }} · {{ quote.minutes }} мин · {{ quote.rate }} USD/час ≈ {{ quote.cost }} USD</p>{% endif %}
+<p>Оценка за всё указанное время. Сверьте ставку перед запуском. Итоговая стоимость зависит от фактического времени и тарифа HF.</p></section>
+<section class="card"><h2>Облачное обучение LoRA</h2><p>Базовая модель · {{ base }}. Используются Train и Validation из указанного коммита. Результат сохраняется в новом приватном репозитории.</p>
+{% if published %}<form method="post">{% include 'hf_form.html' %}
+<label>Опубликованная версия<select name="source">{% for d in published %}<option value="{{ d.pk }}">{{ d.repo }} · {{ d.revision|slice:":12" }}</option>{% endfor %}</select></label>
+<label>Новый репозиторий адаптера<input name="repo" placeholder="автор/название-lora" required></label>
+<div class="line"><label>GPU<select name="flavor"><option>t4-small</option><option>l4x1</option><option>a10g-small</option></select></label>
+<label>Эпохи<input type="number" name="epochs" value="1" min="1" max="100"></label><label>Лимит, минут<input type="number" name="minutes" min="10" max="360" value="30"></label></div>
+<label>Своя ставка, USD/час<input name="rate" type="number" step="0.000001" min="0.000001" placeholder="По тарифу GPU"></label><button name="op" value="cloud_plan">Проверить параметры</button></form>
+{% else %}<a href="?tab=publish">Сначала опубликуйте датасет →</a>{% endif %}</section>
+{% if launch %}<section class="card"><h2>Платный запуск · {{ launch.flavor }}</h2>
+<p class="pill">Оценка за лимит ≈ {{ launch.quote.cost }} USD · {{ launch.quote.rate }} USD/час</p><p>{{ dataset.repo }} · {{ dataset.revision }}</p><p>Эпох · {{ launch.epochs }}. Лимит · {{ launch.minutes }} мин. Выход · {{ launch.output }}</p>
+<p class="warn">Проверьте <a href="https://huggingface.co/pricing" target="_blank" rel="noopener">тариф</a> и баланс. Токен будет передан в среду задания через Secrets. Используйте отдельный токен с доступом к Jobs и репозиториям.</p>
+<form method="post">{% include 'hf_form.html' %}<input type="hidden" name="ticket" value="{{ ticket }}"><label>Повторите {{ launch.output }}<input name="target" required></label>{% include 'hf_token.html' %}
+<p><label><input type="checkbox" name="confirm" required> Разрешаю создание репозитория и платное обучение.</label></p><button name="op" value="launch">Запустить платное обучение</button></form></section>{% endif %}
+{% for j in cloud %}<section class="card"><div class="spread"><strong>{{ j.repo }}</strong><span class="pill">{{ j.state }}</span></div>
+<p>{{ j.details.flavor }} · {{ j.details.epochs }} эпох · {{ j.details.minutes }} мин. {% if j.details.quote %}≈ {{ j.details.quote.cost }} USD{% endif %}</p>{% if j.remote %}
+<a href="https://huggingface.co/jobs/{{ j.details.namespace }}/{{ j.remote }}" target="_blank" rel="noopener">Задание {{ j.remote }} →</a>
+<form method="post">{% include 'hf_form.html' %}<input type="hidden" name="operation" value="{{ j.pk }}">{% include 'hf_token.html' %}<button name="op" value="status">Обновить статус</button>
+{% if j.state == 'COMPLETED' %}<button name="op" value="retrieve">Импортировать результат</button>{% elif j.state == 'RUNNING' or j.state == 'SCHEDULING' %}<label><input type="checkbox" name="confirm"> Подтверждаю отмену</label><button class="secondary" name="op" value="cancel">Отменить задание</button>{% endif %}</form>
+{% endif %}{% if j.details.run %}<a href="/training-lab/?a={{ j.details.run }}">Адаптер в лаборатории →</a>{% endif %}</section>{% endfor %}
+{% elif tab == 'history' %}
+<section class="card"><div class="spread"><h2>Очередь импорта</h2><a href="?tab=history">Обновить ↻</a></div>
+{% for j in imports %}<div class="item"><strong>#{{ j.pk }} · {{ j.args.repo }}</strong> · {{ j.status }} · {{ j.args.split }} {% if j.result.error %}<span class="warn">{{ j.result.error }}</span>{% elif j.status == 'done' %} · {{ j.result.rows }} строк · <a href="/">Диалоги →</a>{% endif %}</div>{% empty %}Нет заданий.{% endfor %}</section>
+<section class="card"><h2>Версии и операции</h2>
+{% for o in history %}<div class="item"><strong>{{ o.repo }}</strong> · {{ o.kind }} · {{ o.state }} · {{ o.author }} · {{ o.created|date:"d.m.Y H:i" }}
+{% if o.revision %}<p><a href="https://huggingface.co/{% if o.kind == 'dataset' or o.kind == 'import' %}datasets/{% endif %}{{ o.repo }}/tree/{{ o.revision }}" target="_blank" rel="noopener">{{ o.revision }}</a></p>{% endif %}
+{% if o.kind == 'import' %}<p>{{ o.details.config }} / {{ o.details.split }} · {{ o.details.count }} строк · {{ o.details.license }} · партия #{{ o.details.batch }}</p>{% endif %}
+{% if o.details.checked %}<p class="{% if o.details.checked == o.revision %}pill{% else %}warn{% endif %}">Текущая версия · {{ o.details.checked }}</p>{% endif %}
+{% if o.kind == 'import' or o.state == 'published' %}<form method="post">{% include 'hf_form.html' %}<input type="hidden" name="operation" value="{{ o.pk }}">
+{% if o.kind != 'import' %}<button class="secondary" name="op" value="card" formnovalidate>Скачать карточку</button>{% include 'hf_token.html' %}{% endif %}
+{% if o.kind == 'import' %}{% if o.details.authenticated %}{% include 'hf_token.html' %}{% endif %}<button name="op" value="compare">Сравнить строки с Hub</button>{% endif %}
+<button name="op" value="sync">Сверить с Hub</button></form>
+{% elif o.state == 'check_remote' %}<p class="warn">Нет подтверждения операции. Проверьте репозиторий и Jobs на Hub до повтора.</p>{% endif %}</div>{% empty %}Операций пока нет.{% endfor %}</section>
+{% else %}
+<div class="cols"><section class="card"><h2>Поиск на Hub</h2>
+<form method="post">{% include 'hf_form.html' %}<label>Название или тема<input name="term" value="{{ query }}" placeholder="Python, math, instruction…" required></label><label>Каталог<select name="kind"><option value="datasets">Датасеты</option><option value="models" {% if category == 'models' %}selected{% endif %}>Модели</option></select></label>
+<button name="op" value="search">Найти</button></form></section>
+<section class="card"><h2>Импорт по ссылке</h2><form method="post">{% include 'hf_form.html' %}
+<label>Датасет Hub<input name="repo" placeholder="google-research-datasets/mbpp" value="{{ meta.repo }}" required></label>
+<p>Для закрытого набора нужен доступ к Dataset Viewer. Токен вводится заново на каждом шаге.</p>
+<label>Токен чтения для закрытых данных<input type="password" name="token" autocomplete="new-password" placeholder="Для открытых оставьте пустым" maxlength="183"></label><button name="op" value="inspect">Показать разделы</button></form></section></div>
+{% if results != None %}<section class="card">{% for r in results %}<form method="post" class="line item">{% include 'hf_form.html' %}<input name="repo" type="hidden" value="{{ r.id }}"><div class="grow"><strong>{{ r.id }}</strong><br><small>Скачиваний {{ r.downloads }} · Отметок {{ r.likes }}</small></div>
+{% if category == 'datasets' %}<button name="op" value="inspect">Открыть</button>{% else %}<a href="https://huggingface.co/{{ r.id }}" target="_blank" rel="noopener">Карточка</a><a href="/local/?repo={{ r.id|urlencode }}#catalog">Открыть в каталоге →</a>{% endif %}</form>{% empty %}Ничего не найдено.{% endfor %}</section>{% endif %}
+{% if meta %}<section class="card"><h2>{{ meta.repo }}</h2><small>{{ meta.license }} · {{ meta.revision }}</small>
+<form method="post">{% include 'hf_form.html' %}<div class="line"><label>Конфигурация / раздел<select name="ticket">{% for o in options %}<option value="{{ o.ticket }}" {% if o.split == "train" and forloop.first %}selected{% endif %}>{{ o.config }} / {{ o.split }}</option>{% endfor %}</select></label><label>Смещение<input type="number" name="offset" min="0" value="0" required></label></div>
+{% if meta.authenticated %}{% include 'hf_token.html' %}{% endif %}<button name="op" value="preview">Посмотреть примеры</button></form></section>{% endif %}
+{% if snapshot %}<section class="card"><h2>{{ snapshot.repo }} · {{ snapshot.config }} / {{ snapshot.split }}</h2><p>Всего {{ snapshot.total }} · начиная с {{ snapshot.offset }} · {{ snapshot.license }}</p><small>{{ snapshot.revision }}</small>
+{% for row in sample %}<details {% if forloop.first %}open{% endif %}><summary>Пример {{ forloop.counter }}</summary><pre>{{ row }}</pre></details>{% endfor %}</section>
+<form method="post" class="card">{% include 'hf_form.html' %}<input type="hidden" name="ticket" value="{{ ticket }}"><h2>Поля диалога</h2>
+<label>Готовый список реплик (приоритет)<select name="chat"><option value="">Использовать отдельные поля</option>{% for k in fields %}<option {% if guess.chat == k %}selected{% endif %}>{{ k }}</option>{% endfor %}</select></label>
+<div class="line">{% for field,title in mapping_fields %}<label>{{ title }}<select name="{{ field }}"><option value="">—</option>{% for k in fields %}<option {% if field == 'question' and guess.question == k or field == 'answer' and guess.answer == k or field == 'extra' and guess.extra == k %}selected{% endif %}>{{ k }}</option>{% endfor %}</select></label>{% endfor %}</div>
+<div class="line"><label>Название источника<input name="name" value="{{ name }}" maxlength="100" required></label><label>Владелец<input name="owner" required maxlength="100" placeholder="Проверьте карточку набора"></label></div>
+<div class="line"><label>Количество<input type="number" name="count" value="{{ amount }}" min="1" max="50000" required></label><label>Назначение<select name="purpose">{% if snapshot.purpose == 'sft' %}<option value="sft">Обучение</option>{% endif %}<option value="eval">Только оценка</option></select></label></div>
+<p><label><input type="checkbox" name="rights" required> Проверил лицензию и подтверждаю права на выбранное использование</label></p>{% if snapshot.authenticated %}<p class="warn">Закрытые данные будут доступны участникам проекта. Дождитесь загрузки перед закрытием страницы.</p>{% include 'hf_token.html' %}{% endif %}<button name="op" value="import">Передать в очередь</button>
+{% if batches %}<hr><label>Сравнить с исходной партией JSONL без импорта<select name="batch">{% for batch in batches %}<option value="{{ batch.pk }}">#{{ batch.pk }} · {{ batch.source.name }}</option>{% endfor %}</select></label>
+<button class="secondary" formnovalidate name="op" value="compare_local">Сравнить без импорта</button>{% endif %}</form>
+{% endif %}{% endif %}</main>{% endblock %}
+

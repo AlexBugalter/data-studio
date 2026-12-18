@@ -21,8 +21,14 @@ from .pages import page_data
 from .quality import FLAGS, examine, report
 
 
-def context(user):
-    project = user.editing.first() or user.reviewing.first()
+def context(request):
+    user = request.user
+    selected = request.session.get("project_id")
+    project = (
+        user.editing.filter(pk=selected).first()
+        or user.reviewing.filter(pk=selected).first()
+    )
+    project = project or user.editing.first() or user.reviewing.first()
     if not project:
         raise PermissionDenied
     return project, project.editors.filter(pk=user.pk).exists()
@@ -31,8 +37,38 @@ def context(user):
 @login_required
 @never_cache
 def workspace(request):
-    project, editor = context(request.user)
+    project, editor = context(request)
+    if request.method == "GET" and request.GET.get("project"):
+        from django.db.models import Q
+
+        from .models import Project
+
+        chosen = get_object_or_404(
+            Project.objects.filter(
+                Q(editors=request.user) | Q(reviewers=request.user)
+            ).distinct(),
+            pk=request.GET["project"],
+        )
+        request.session["project_id"] = chosen.pk
+        return redirect("/")
+    if request.method == "POST" and request.POST.get("switch_project"):
+        from django.db.models import Q
+
+        from .models import Project
+
+        chosen = get_object_or_404(
+            Project.objects.filter(
+                Q(editors=request.user) | Q(reviewers=request.user)
+            ).distinct(),
+            pk=request.POST["switch_project"],
+        )
+        request.session["project_id"] = chosen.pk
+        return redirect("/")
     tab = request.GET.get("tab", "editor")
+    if tab == "experiments":
+        from .experiments import page as experiments_page
+
+        return experiments_page(request, project, editor)
     page = None
     params = ""
     pair_page = None
@@ -234,7 +270,7 @@ def workspace(request):
 @login_required
 @require_POST
 def action(request):
-    project, editor = context(request.user)
+    project, editor = context(request)
     form = request.POST
     op = form.get("op")
     back = "/"
@@ -397,7 +433,7 @@ def action(request):
 @login_required
 @never_cache
 def artifact(request, pk):
-    project, _ = context(request.user)
+    project, _ = context(request)
     release = get_object_or_404(Release, project=project, pk=pk)
     try:
         payload = svc.download(project, request.user, pk)
@@ -415,7 +451,7 @@ def artifact(request, pk):
 @login_required
 @never_cache
 def quality_file(request, pk):
-    project, _ = context(request.user)
+    project, _ = context(request)
     job = get_object_or_404(Job, project=project, kind="quality", status="done", pk=pk)
     response = JsonResponse(
         job.result, json_dumps_params={"ensure_ascii": False, "indent": 2}
@@ -427,11 +463,19 @@ def quality_file(request, pk):
 @login_required
 @never_cache
 def package(request, pk, kind):
-    project, _ = context(request.user)
+    project, _ = context(request)
     b = get_object_or_404(project.build_set.only("number"), pk=pk)
     try:
-        if kind in ("csv", "json"):
-            return export(project, request.user, pk, kind)
+        if kind in ("csv", "json", "colab"):
+            from .controls import parameters
+
+            return export(
+                project,
+                request.user,
+                pk,
+                kind,
+                parameters(request.GET) if kind == "colab" else None,
+            )
         data = builds.fetch(project, request.user, pk, kind)
     except PermissionDenied:
         svc.event(project, request.user, "deny_package", b)

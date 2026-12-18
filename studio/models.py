@@ -3,6 +3,7 @@ from django.db import models as m
 
 
 class Project(m.Model):
+    model_preferences = m.JSONField(default=dict)
     name = m.CharField(max_length=100, unique=True)
     editors = m.ManyToManyField(User, related_name="editing")
     reviewers = m.ManyToManyField(User, related_name="reviewing")
@@ -166,3 +167,133 @@ class ApiCall(m.Model):
 
     class Meta:
         unique_together = [("project", "user", "key")]
+
+
+class TrainingRun(m.Model):
+    project = m.ForeignKey(Project, m.CASCADE)
+    author = m.ForeignKey(User, m.PROTECT)
+    created = m.DateTimeField(auto_now_add=True)
+    name = m.CharField(max_length=100)
+    digest = m.CharField(max_length=64)
+    report = m.JSONField()
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["project", "digest"], name="unique_training_report"
+            )
+        ]
+
+
+class Adapter(m.Model):
+    run = m.OneToOneField(TrainingRun, m.CASCADE)
+    archive = m.BinaryField()
+    checksum = m.CharField(max_length=64)
+    created = m.DateTimeField(auto_now_add=True)
+    archived = m.BooleanField(default=False)
+
+
+class LocalTask(m.Model):
+    project = m.ForeignKey(Project, m.CASCADE)
+    author = m.ForeignKey(User, m.PROTECT)
+    build = m.ForeignKey(Build, m.PROTECT, null=True)
+    source = m.ForeignKey("self", m.PROTECT, null=True)
+    run = m.ForeignKey(TrainingRun, m.PROTECT, null=True)
+    config = m.JSONField(default=dict)
+    progress = m.JSONField(default=dict)
+    status = m.CharField(max_length=16, default="queued", db_index=True)
+    error = m.TextField(blank=True)
+    created = m.DateTimeField(auto_now_add=True)
+    updated = m.DateTimeField(auto_now=True)
+
+
+class TrainingProfile(m.Model):
+    project = m.ForeignKey(Project, m.CASCADE)
+    author = m.ForeignKey(User, m.PROTECT)
+    name = m.CharField(max_length=90)
+    config = m.JSONField()
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["project", "author", "name"], name="training_profile_name"
+            )
+        ]
+
+
+class ChatThread(m.Model):
+    project = m.ForeignKey(Project, m.CASCADE)
+    author = m.ForeignKey(User, m.PROTECT)
+    title = m.CharField(max_length=100)
+    system = m.TextField(blank=True)
+    turns = m.JSONField(default=list)
+    version = m.PositiveIntegerField(default=1)
+    archived = m.BooleanField(default=False)
+    updated = m.DateTimeField(auto_now=True)
+
+
+class HostedModel(m.Model):
+    server = m.CharField(max_length=16)
+    instance = m.CharField(max_length=512)
+    task = m.ForeignKey(LocalTask, m.PROTECT)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(fields=["server", "instance"], name="hosted_instance")
+        ]
+
+
+class MathCheck(m.Model):
+    job = m.OneToOneField(Job, m.PROTECT)
+    revision = m.ForeignKey(Revision, m.PROTECT)
+    report = m.JSONField(default=dict)
+    truth = m.CharField(max_length=10, blank=True)
+    reviewer = m.ForeignKey(User, m.PROTECT, null=True)
+
+
+class PrepTemplate(m.Model):
+    project = m.ForeignKey(Project, m.PROTECT)
+    author = m.ForeignKey(User, m.PROTECT)
+    name = m.CharField(max_length=60)
+    body = m.TextField()
+
+    class Meta:
+        unique_together = [("project", "author", "name")]
+
+
+class Proposal(m.Model):
+    job = m.OneToOneField(Job, m.PROTECT)
+    original = m.ForeignKey(Revision, m.PROTECT, null=True, related_name="suggestions")
+    output = m.OneToOneField(Revision, m.PROTECT, null=True, related_name="preparation")
+    payload = m.JSONField(default=dict)
+    status = m.CharField(max_length=12, default="waiting")
+    dpo = m.BooleanField(default=False)
+    decided_by = m.ForeignKey(User, m.PROTECT, null=True)
+    decided = m.DateTimeField(null=True)
+
+
+class HubOperation(m.Model):
+    project = m.ForeignKey(Project, m.PROTECT)
+    author = m.ForeignKey(User, m.PROTECT)
+    kind = m.CharField(max_length=16)
+    repo = m.CharField(max_length=128)
+    state = m.CharField(max_length=32, default="pending")
+    revision = m.CharField(max_length=64, blank=True)
+    remote = m.CharField(max_length=128, blank=True)
+    request_id = m.CharField(max_length=64, unique=True)
+    details = m.JSONField(default=dict)
+    created = m.DateTimeField(auto_now_add=True)
+    updated = m.DateTimeField(auto_now=True)
+
+
+class PythonVerdict(m.Model):
+    run = m.ForeignKey(Job, m.PROTECT, related_name="verdicts")
+    author = m.ForeignKey(User, m.PROTECT)
+    task = m.PositiveIntegerField()
+    position = m.PositiveIntegerField()
+    decision = m.CharField(max_length=12)
+    comment = m.CharField(max_length=500)
+    created = m.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [m.Index(fields=["run", "task", "position"])]

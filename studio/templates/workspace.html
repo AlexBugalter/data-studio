@@ -6,11 +6,13 @@
 {% if editor %}
 <a href="/?tab=import" class="{% if tab == 'import' %}on{% endif %}">Импорт</a>{% endif %}
 <a href="/?tab=export" class="{% if tab == 'export' %}on{% endif %}">Выпуск</a>
-</nav>
+<a href="/?tab=experiments" class="{% if tab == 'experiments' %}on{% endif %}">Эксперименты</a><a href="/training-lab/">Лаборатория</a><a href="/local/">Обучение</a>{% if editor %}<a href="/python/">Python</a><a href="/hf/">Hugging Face</a><a href="/prep/">Подготовка</a><a href="/models/">Модели</a><a href="/talk/">Чат</a>{% endif %}</nav>
 <span class="account">{% if editor %}Редактор{% else %}Ревьюер{% endif %} · {{ request.user }}</span>
+<form method="post" action="/">{% csrf_token %}<label>Проект <select name="switch_project" onchange="this.form.submit()">{% for p in request.user.editing.all %}<option value="{{ p.pk }}" {% if p.pk == project.pk %}selected{% endif %}>{{ p.name }}</option>{% endfor %}{% for p in request.user.reviewing.all %}{% if p not in request.user.editing.all %}<option value="{{ p.pk }}" {% if p.pk == project.pk %}selected{% endif %}>{{ p.name }}</option>{% endif %}{% endfor %}</select></label><noscript><button>Открыть</button></noscript></form>
 <form action="/logout/" method="post">{% csrf_token %}<button>Выйти</button></form>
 </header>
 {% for msg in messages %}<div class="notice {{ msg.tags }}">{{ msg }}</div>{% endfor %}
+{% if tab == 'experiments' %}{% include 'experiments.html' %}{% else %}
 <div class="bar"><h1>{{ project.name }}</h1><div class="row">
 <span>Всего <b>{{ total_rows }}</b></span><span>Без ручного решения <b>{{ pending }}</b></span>
 <span class="pill">Одобрено SFT · {{ accepted }}</span></div></div>
@@ -63,7 +65,7 @@ document.querySelector('#peek').onclick=async e=>{
 <span class="meta">{{ row.reason }} · {{ row.item.batch.source.name }}</span></a>
 {% endfor %}<p id="none" hidden style="padding:18px">Нет совпадений. Измените фильтры.</p></section>
 {% if active %}
-<section class="paper"><div class="spread"><h2>Диалог #{{ active.item_id|stringformat:"03d" }}</h2><span class="meta">Редакция {{ active.number }}</span></div>
+<section class="paper"><div class="spread"><h2>Диалог #{{ active.item_id|stringformat:"03d" }}</h2>{% if editor %}<a href="/python/?item={{ active.item_id }}">Проверить Python</a><a href="/math/?item={{ active.item_id }}">Математика</a><a href="/prep/?item={{ active.item_id }}">Проверить моделью</a>{% endif %}<span class="meta">Редакция {{ active.number }}</span></div>
 {% if active.state == 'Отозвано' %}<p>Источник отозван.</p>{% else %}
 <form id="edit" method="post" action="/action/">{% csrf_token %}
 <input type="hidden" name="item" value="{{ active.item_id }}"><input type="hidden" name="version" value="{{ active.number }}">
@@ -132,4 +134,7 @@ document.querySelector('#peek').onclick=async e=>{
 {% else %}<section><h2>{% if total_rows %}Нет совпадений{% else %}Загрузите первый файл{% endif %}</h2><a href="/">Все записи</a></section>{% endif %}</main>
 <script>{% include "editor.js" %}</script>
 {% endif %}
+{% endif %}
 {% endblock %}
+
+

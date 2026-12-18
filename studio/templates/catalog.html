@@ -1,0 +1,49 @@
+<div class="spread">
+<details id="catalog" {% if request.GET.repo %}open{% endif %} class="card" style="flex:1 1 560px;margin-bottom:0"><summary>Каталог моделей · {{ installed|length }}</summary>
+<p>Локальные веса доступны всем проектам. Выбор по умолчанию и видимость сохраняются для текущего проекта.</p>
+{% if editor %}
+<form action="/local/" method="post">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}">
+<label>Публичная модель Hugging Face<input name="repo" value="{{ request.GET.repo }}" required maxlength="193" placeholder="HuggingFaceTB/SmolLM2-135M-Instruct"></label>
+<button name="action" value="download">Загрузить с Hugging Face</button>
+<small>SafeTensors · Qwen2, Qwen3, Llama или Mistral с шаблоном чата. Перед загрузкой проверьте лицензию и свободное место.</small></form>
+{% endif %}
+{% for m in installed %}<div style="border-top:1px solid var(--line);padding:14px 0;margin-top:12px">
+<div class="spread"><b>{{ m.repo }}</b><span class="pill">{{ m.size }} МиБ</span></div>
+<small>{{ m.architecture }} · {{ m.context }} токенов · {{ m.license }} · ревизия {{ m.revision|slice:":12" }}</small>
+<p>Оценка VRAM при 2048 токенах · LoRA {{ m.lora }} МиБ · QLoRA {{ m.qlora }} МиБ</p>
+{% if editor %}<form class="row" method="post" action="/local/">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}"><input type="hidden" name="model_id" value="{{ m.id }}">
+{% if m.hidden %}<button name="action" value="show">Вернуть в список</button>{% else %}
+{% if m.default %}<span class="pill">По умолчанию</span>{% else %}<button name="action" value="default">Сделать основной</button>{% endif %}
+<button class="stop" name="action" value="hide">Скрыть</button>{% endif %}</form>{% endif %}
+</div>{% endfor %}</details>
+<a href="/local/results/" class="button">Сравнить эксперименты →</a>
+</div>
+{{ installed|json_script:"catalog-data" }}
+{{ profiles|json_script:"profiles" }}
+<script>
+const launch=document.getElementById('launch')
+if(launch){
+ const fields=launch.elements, profiles=JSON.parse(document.getElementById('profiles').textContent),
+ models=JSON.parse(document.getElementById('catalog-data').textContent)
+ function estimate(){
+ const m=models.find(v=>v.id===fields.model_id.value), note=document.querySelector('#estimate')
+ if(!m){note.textContent="Выберите доступную модель";return}
+ const q=['qlora','unsloth4'].includes(fields.engine.value)
+ const head=Math.min(m.size,4*m.vocab*m.hidden/1048576)
+ const cost=Math.round((q?head+.32*(m.size-head):m.size)+Number(fields.max_length.value)*(12*m.hidden*m.layers+6*m.vocab)/1048576+900)
+ const gpu=document.querySelector('[data-free]'), free=Number(gpu?.dataset.free)
+ note.textContent='Оценка VRAM ≈ '+cost+' МиБ'+(free>=0?' · свободно '+free+' МиБ':'')+(cost>free?' · уменьшите контекст или выберите меньшую модель':'')
+ note.className=cost>free?'warn':'pill'
+ }
+ launch.addEventListener('input',estimate)
+ fields.preset.onchange=()=>{
+ const p=profiles.find(x=>x.id===Number(fields.preset.value))
+ if(!p)return
+ for(const [k,v] of Object.entries(p.config))if(fields.namedItem(k))fields.namedItem(k).value=v
+ fields.profile_name.value=p.name;estimate()
+ }
+ launch.closest('details').addEventListener('toggle',estimate)
+ estimate()
+}
+</script>
+

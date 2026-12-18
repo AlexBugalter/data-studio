@@ -81,6 +81,10 @@ def test_end_to_end_version(live_server, tmp_path):
         editor.click("[value=publish]")
         editor.wait_for_selector('a[href*="/training/"]')
         assert not editor.locator('a[href*="/holdout/"]').count()
+        editor.get_by_text("Обучение в Google Colab", exact=False).click()
+        with editor.expect_download() as colab:
+            editor.locator('a[href*="/colab/"]').click()
+        assert colab.value.suggested_filename.endswith("-colab.zip")
         editor.screenshot(path=str(output / "release.png"), full_page=True)
         editor.set_viewport_size({"width": 390, "height": 830})
         assert editor.evaluate("document.documentElement.scrollWidth<=innerWidth")

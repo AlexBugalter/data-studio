@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block body %}
+<style>
+.lab{max-width:1120px;margin:26px auto;padding:0 18px 60px}
+.lab section,.lab article{padding:20px;border-radius:14px;border:1px solid var(--line);background:white;margin-bottom:14px}
+.lab .panes{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.lab .stats{display:flex;gap:26px;flex-wrap:wrap;margin:12px 0 18px}
+.lab .stats strong{display:block;font-size:26px}
+.lab pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--paper);padding:12px;border-radius:6px}
+.lab summary{cursor:pointer;padding:12px 0;overflow-wrap:anywhere}
+.lab details{border-top:1px solid var(--line)}
+.lab .bad{color:#a1382f}.lab .good{color:#007461}
+.lab .panes section{min-width:0}.lab .barline{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@media(max-width:680px){.lab .panes{display:block}}
+</style>
+<header><strong>Data Studio · {{ project.name }}</strong><nav><a href="/python/verify/">Верификация</a><a href="/python/quality/">Контроль качества</a><a href="/">Диалоги</a><a href="/hf/">Hugging Face</a><a href="/math/">Математика</a></nav></header>
+<main class="lab"><div class="barline"><h1>Проверка Python</h1><a class="button" href="/python/review/">Сравнить модели и проверить границы →</a></div>
+<p>CPython 3.15.2 · WebAssembly / WASI · 96 МиБ на тест · без сети и файлов проекта</p>
+{% for message in messages %}<article class="bad">{{ message }}</article>{% endfor %}
+<div class="panes">
+<section><h2>Контрольная выборка MBPP</h2>
+<p>Совпадений по тексту задачи в проекте · <strong>{{ count }}</strong></p>
+<p>Для каждого ответа выполняются исходные тесты MBPP. Решения редактора и статусы одобрения сохраняются без изменений.</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}"><button name="action" value="batch" {% if not count or count > 500 %}disabled{% endif %}>Проверить все · {{ count }}</button></form>
+<small>До 500 диалогов за запуск. Для других задач задайте проверки вручную.</small></section>
+<section><h2>Один диалог</h2>
+<form method="get"><label>Задача<select name="item">{% for r in items %}<option value="{{ r.item_id }}" {% if selected.pk == r.pk %}selected{% endif %}>#{{ r.item_id }} · {{ r.data.0.content|truncatechars:64 }}</option>{% endfor %}</select></label><button class="secondary">Открыть задачу</button></form>
+{% if selected %}<details open><summary>Редакция {{ selected.number }} · {% if matched %}MBPP {{ matched.task_id }}{% else %}Собственные тесты{% endif %}</summary>
+<pre>{{ selected.data.last.content|default:"" }}{% for m in selected.data %}{% if forloop.last %}{{ m.content }}{% endif %}{% endfor %}</pre>
+<form method="post">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}"><input type="hidden" name="revision" value="{{ selected.pk }}">
+<label>Свои тесты вместо MBPP · до 10 строк<textarea name="tests" rows="4" placeholder="assert add(2, 3) == 5" {% if not matched %}required{% endif %}></textarea></label>
+<button name="action" value="single">Проверить ответ</button></form></details>{% endif %}</section>
+</div>
+{% if job %}<section><div class="barline"><h2>Проверка №{{ job.pk }}</h2><a href="?job={{ job.pk }}">Обновить</a></div>
+{% if report.error %}<p class="bad">{{ report.error }}</p>{% elif report.rows %}
+<div class="stats"><div>Решений прошли<strong>{{ report.passed }} / {{ report.total }}</strong></div><div>Успешных тестов<strong>{{ report.success }} / {{ report.tests }}</strong></div></div>
+<div class="barline"><a href="?job={{ job.pk }}{% if not failed %}&failed=1{% endif %}">{% if failed %}Все задачи{% else %}Только непройденные{% endif %}</a><a href="?job={{ job.pk }}&download=1">Скачать отчёт JSON ↓</a></div>
+<p>Успех означает прохождение указанных тестов. Лимит ресурсов не доказывает ошибку алгоритма.</p>
+{% for r in report.rows %}{% if not failed or not r.ok %}<details {% if not r.ok %}open{% endif %}><summary><strong class="{% if r.ok %}good{% else %}bad{% endif %}">{% if r.ok %}Пройдено{% else %}Проверить{% endif %} · {{ r.passed }}/{{ r.checks|length }}</strong> · {% if r.task %}MBPP {{ r.task }} · {% endif %}Диалог #{{ r.item }} · v{{ r.version }} · {{ r.ms }} мс {% if r.stale %}<b class="bad">Ответ изменён</b>{% endif %}</summary>
+{% for c in r.checks %}<pre class="{% if c.ok %}good{% else %}bad{% endif %}">{{ c.test }}
+{% if c.ok %}✓ OK{% else %}{{ c.phase }} · {{ c.error }}{% if c.line %} · строка {{ c.line }}{% endif %}{% endif %}</pre>{% endfor %}
+<a href="/?id={{ r.item }}">Редактировать</a> · <a href="?item={{ r.item }}">Проверить повторно</a></details>{% endif %}{% endfor %}
+{% else %}<p>В очереди или выполняется. Обновите страницу через минуту.</p>{% endif %}</section>{% endif %}
+<section><h2>Последние запуски</h2>{% for j in history %}<p><a href="?job={{ j.pk }}">№{{ j.pk }} · {{ j.created|date:"d.m.Y H:i" }} · {{ j.status }}</a></p>{% empty %}Запусков пока нет.{% endfor %}</section>
+</main>{% endblock %}

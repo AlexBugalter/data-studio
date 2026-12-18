@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% block body %}
+<style>
+.prep{max-width:1160px;margin:24px auto;padding:0 18px}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.prep .row{flex-wrap:wrap;gap:14px}
+.prep .row label{flex:1;min-width:110px}
+.prep h1{margin-bottom:4px}
+.prep pre{background:var(--paper);border-radius:8px;padding:14px}
+.prep .score{font-size:18px;font-weight:600}
+.prep details{margin-bottom:12px}
+.prep small{color:var(--muted)}
+@media(max-width:760px){.duo{display:block}}
+</style>
+<header><strong>Data Studio · {{ project.name }}</strong><nav><a href="/math/">Математика</a><a href="/">Диалоги</a><a href="/models/">Модели</a><a href="/?tab=dashboard">Очередь</a><a href="/?tab=export">Сборки</a></nav></header>
+<main class="prep">
+<h1>Подготовка датасета</h1>
+<p>Локальная модель предлагает изменения. Вы проверяете факты и решаете, что сохранить для независимого ревью.</p>
+{% for message in messages %}<p class="notice {{ message.tags }}">{{ message }}</p>{% endfor %}
+<div class="duo">
+<form class="card" method="post">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}">
+<h2>Новое задание</h2>
+<label>Модель<select required name="model">{% for m in models %}<option value="{{ m.value }}">{{ m.provider }} · {{ m.label }}</option>{% empty %}<option value="">Нет загруженных моделей</option>{% endfor %}</select></label>
+{% if not models %}<p><a href="/models/">Загрузить модель →</a></p>{% endif %}
+<label>Инструкция<select name="template"><option value="">Стандартная</option>{% for t in templates %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endfor %}</select></label>
+{% if item %}<input type="hidden" name="item" value="{{ item }}"><p>Выбран диалог #{{ item }} · <a href="/prep/">Снять выбор</a></p>
+{% else %}
+<div class="row"><label>Количество<input type="number" name="limit" min="1" max="100" value="1" required></label><label>После ID<input type="number" min="0" name="after" value="0"></label></div>
+<label>Источник для анализа<select name="source">{% for s in sources %}<option value="{{ s.pk }}">{{ s.name }}</option>{% endfor %}</select></label>
+{% endif %}
+<input type="hidden" name="op" value="queue"><button name="mode" value="review">Оценить и улучшить</button>
+{% if not item %}<hr><label>Тема для синтетических примеров<input name="topic" maxlength="500" placeholder="Например, сложение целых чисел"></label><button class="secondary" name="mode" value="synthetic">Создать по теме</button>{% endif %}
+</form>
+<div>
+<form class="card" method="post">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}">
+<h2>Мои инструкции</h2>
+{% for t in templates %}<details><summary>{{ t.name }}</summary><pre>{{ t.body }}</pre></details>{% endfor %}
+<label>Название<input name="name" required maxlength="60" placeholder="То же имя обновит шаблон"></label><label>Системная инструкция<textarea name="body" required maxlength="2000" rows="4">{{ default }}</textarea></label><button class="secondary" name="op" value="template">Сохранить шаблон</button></form>
+<form class="card" method="post">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}"><h2>Пары предпочтений · DPO</h2><p>Только одобренные редакции Train из выпущенной сборки.</p>
+{% if builds %}<select name="build">{% for b in builds %}<option value="{{ b.pk }}">Версия {{ b.number }}</option>{% endfor %}</select><button name="op" value="export">Скачать JSONL</button>{% else %}<a href="/?tab=export">Перейти к выпуску сборки →</a>{% endif %}</form>
+</div></div>
+<section id="suggestions"><div class="spread"><h2>Задания · {{ page.paginator.count }}</h2><a href="?status={{ status }}&page={{ page.number }}#suggestions">Обновить ↻</a></div>
+<p class="row"><a href="?#suggestions">Все</a><a href="?status=pending#suggestions">На проверке</a><a href="?status=applied#suggestions">Сохранены</a><a href="?status=rejected#suggestions">Отклонены</a><a href="?status=failed#suggestions">Ошибки</a></p>
+{% for o in page %}{% with v=o.payload %}
+<article class="card"><div class="spread"><strong>#{{ o.job_id }} · {{ o.job.args.label }}</strong><small>{{ o.job.author }} · {{ o.job.created|date:"d.m H:i" }}</small></div>
+<details><summary>{{ o.job.args.model }} · параметры</summary><pre>{{ o.job.args.template }}</pre>{{ o.job.args.topic }}</details>
+{% if o.original %}<a href="/?id={{ o.original.item_id }}">Диалог #{{ o.original.item_id }} · редакция {{ o.original.number }}</a>{% endif %}
+{% if o.job.status == "failed" %}<p class="warn">{{ o.job.result.error }}</p>
+{% elif o.status == "waiting" %}<span class="pill">В очереди или выполняется</span>
+{% else %}
+<form method="post">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}"><input type="hidden" name="proposal" value="{{ o.pk }}">
+{% if o.original %}
+<p><span class="pill score">{{ v.score }} / 5</span> {{ v.category }} · {{ v.tags|join:", " }}</p>
+{% if v.rule %}<p class="warn">{{ v.rule }}</p><details><summary>Исходный прогноз модели {% if v.model_score %}· {{ v.model_score }} / 5{% endif %}</summary><pre>{{ v.model_answer }}</pre></details>{% endif %}
+<div class="duo"><p><b>Факты по оценке модели</b><br>{{ v.factual }}</p><p><b>Логика по оценке модели</b><br>{{ v.logical }}</p></div>
+{% for m in o.original.data %}{% if not forloop.last %}<small>{{ m.role }}</small><pre>{{ m.content }}</pre>{% endif %}{% endfor %}
+<div class="duo"><div><b>Исходный ответ</b><pre>{% for m in o.original.data %}{% if forloop.last %}{{ m.content }}{% endif %}{% endfor %}</pre></div><div>
+{% else %}<label>Вопрос<textarea rows="3" name="question" {% if o.status != "pending" %}readonly{% endif %} required>{{ v.question }}</textarea></label>{% endif %}
+<label>{% if v.rule %}Проверенный расчёт{% else %}Предложение модели{% endif %}<textarea rows="6" name="answer" {% if o.status != "pending" %}readonly{% endif %} required>{{ v.answer }}</textarea></label>
+{% if o.original %}</div></div>{% endif %}
+{% if o.status == 'pending' %}
+{% if o.original %}<div class="duo"><label>Домен<input name="domain" required maxlength="60" value="{{ v.category }}"></label><label>Теги через запятую<input name="tags" value="{{ v.combined_tags|join:', ' }}"></label></div>
+<p><label><input type="checkbox" name="dpo"> Новый ответ лучше исходного · включить в DPO после ревью</label></p>
+{% else %}<label>Владелец данных<input required name="owner" maxlength="100"></label><p><label><input type="checkbox" name="rights" required> Подтверждаю права на обучение</label></p>{% endif %}
+<button name="op" value="apply">Сохранить для ревью</button> <button class="secondary" name="op" value="reject" formnovalidate>Отклонить</button>
+{% elif o.output %}<a href="/?id={{ o.output.item_id }}">Сохранено · диалог #{{ o.output.item_id }} →</a> {% if o.dpo %} · DPO{% endif %} · {{ o.decided_by }}
+{% else %}Отклонено · {{ o.decided_by }}{% endif %}</form>
+{% endif %}</article>{% endwith %}{% empty %}<p class="card">Здесь появятся задания и предложения для проверки.</p>{% endfor %}
+<div class="spread">{% if page.has_previous %}<a href="?status={{ status }}&page={{ page.previous_page_number }}#suggestions">← Назад</a>{% endif %}{{ page.number }} / {{ page.paginator.num_pages }}{% if page.has_next %}<a href="?status={{ status }}&page={{ page.next_page_number }}#suggestions">Далее →</a>{% endif %}</div></section>
+</main>{% endblock %}

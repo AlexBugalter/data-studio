@@ -1,0 +1,4 @@
+<header><div class="logo"><i></i>Data Studio</div>
+<nav><a href="/">Диалоги</a><a href="/local/">Обучение</a><a href="/models/" {% if not chat %}class="on"{% endif %}>Модели</a><a href="/talk/" {% if chat %}class="on"{% endif %}>Чат</a></nav>
+<span class="account">{{ project.name }} · {{ request.user }}</span></header>
+{% for m in messages %}<div class="notice {{ m.tags }}">{{ m }}</div>{% endfor %}

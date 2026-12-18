@@ -15,7 +15,7 @@ from django.http import HttpResponse, JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt, csrf_protect
 
-from . import builds, semantic
+from . import builds, experiments, semantic
 from .formats import MAX_BYTES, Problem, detect, preview
 from .jobs import enqueue
 from .models import ApiCall, Job, Project
@@ -83,7 +83,11 @@ def job_info(job):
             ):
                 state = "running"
     return dict(
-        id=job.pk, kind=job.kind, status=state, attempts=job.attempts, result=job.result
+        id=job.pk,
+        kind=job.kind,
+        status=state,
+        attempts=job.attempts,
+        result={} if job.kind == "experiment" else job.result,
     )
 
 
@@ -130,13 +134,19 @@ def analysis(blob, fmt):
     return buf.getvalue().encode("utf-8-sig")
 
 
-def export(project, user, pk, kind):
-    if kind not in ("training", "holdout", "csv", "json"):
+def export(project, user, pk, kind, settings=None):
+    if kind not in ("training", "holdout", "csv", "json", "colab"):
         raise Problem("Недопустимый формат.")
     blob = builds.fetch(
         project, user, pk, kind if kind in ("training", "holdout") else "training"
     )
     ext = "zip"
+    if kind == "colab":
+        from .colab import kit
+
+        build = project.build_set.only("number").get(pk=pk)
+        blob = kit(blob, build.number, settings)
+        event(project, user, "colab_export", build)
     if kind in ("csv", "json"):
         blob = analysis(blob, kind)
         ext = kind
@@ -166,6 +176,13 @@ def mark_pairs(project, rows):
 
 def read(request, p, path):
     parts = path.split("/")
+    if path == "experiments":
+        return JsonResponse(
+            dict(results=[experiments.summary(j) for j in experiments.history(p)[:100]])
+        )
+    if parts[0] == "experiments" and parts[2:] == ["results"]:
+        job = experiments.history(p).get(pk=int(parts[1]))
+        return JsonResponse(experiments.results(job, request.user))
     opts = request.GET
     if path == "sources":
         return JsonResponse(
@@ -251,6 +268,12 @@ def read(request, p, path):
 def execute(request, p, path, obj, raw):
     u = request.user
     parts = path.split("/")
+    if path == "experiments":
+        job = experiments.launch(p, u, obj["server"], obj["model"])
+        return dict(id=job.pk), 202
+    if parts[0] == "experiments" and parts[2:] == ["votes"]:
+        job = experiments.vote(p, u, int(parts[1]), int(obj["position"]), obj["choice"])
+        return dict(reviewed=len(job.result["votes"])), 201
     if path in ("imports", "sources"):
         access(p, u)
         if obj.get("consent") not in (True, "yes", "true"):

@@ -1,0 +1,20 @@
+{% if local_mode %}
+<form method="post" action="/local/" class="card" id="launch">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}"><input type="hidden" name="action" value="train">
+<label>Профиль<select name="preset"><option value="">Настроить вручную</option>{% for p in profiles %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label>
+<label>Базовая модель<select name="model_id" required>{% for m in installed %}{% if not m.hidden %}<option value="{{ m.id }}" {% if m.default %}selected{% endif %}>{{ m.repo }} · {{ m.revision|slice:":8" }}</option>{% endif %}{% endfor %}</select></label>
+<div class="pair"><label>Данные<select name="build">{% for b in builds %}<option value="{{ b.pk }}">Выпущенная сборка v{{ b.number }}</option>{% endfor %}<option value="demo">Синтетическая проверка GPU · 12 + 4 + 4</option></select></label>
+<label>Движок<select name="engine"><option value="unsloth">Unsloth · LoRA</option><option value="peft">Transformers · PEFT</option><option value="qlora">QLoRA · PEFT NF4</option><option value="unsloth4">QLoRA · Unsloth 4-bit</option></select></label></div>
+{% else %}<form method="get" action="/versions/{{ detail.pk }}/colab/" class="card">{% endif %}
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:10px">
+<label>Максимум эпох<input required name="epochs" type="number" min="1" max="1000" value="10"></label>
+<label>Learning rate<input required name="lr" type="number" min="0.0000001" max="0.01" step="any" value="0.0002"></label>
+<label>Накопление градиента<input required name="accumulation" type="number" min="1" max="128" value="4"></label>
+<label>Лимит токенов<input required name="max_length" type="number" min="64" max="8192" value="2048"></label>
+<label>Early Stopping · эпох ожидания<input required type="number" name="patience" min="0" max="1000" value="3"></label>
+<label>Порог улучшения Loss<input required type="number" name="min_delta" min="0" max="10" step="any" value="0.001"></label>
+<label>Checkpoint каждые N эпох<input required type="number" name="checkpoint_every" min="1" max="1000" value="1"></label>
+</div>
+<p>Ожидание 0 отключает досрочную остановку. В итоговый архив попадёт адаптер с минимальным Validation Loss. {% if local_mode %}Точки сохраняются локально. Test запускает ревьюер отдельно.{% else %}Для продолжения после отключения GPU задайте постоянное хранилище в ноутбуке.{% endif %}</p>
+{% if local_mode %}<p id="estimate"></p>
+<label>Имя профиля<input name="profile_name" maxlength="90" placeholder="Одинаковое имя обновит профиль"></label>
+<div class="row"><button>Запустить обучение</button><button name="action" value="profile">Сохранить профиль</button><button class="stop" name="action" value="remove_profile" formnovalidate>Удалить профиль</button></div>{% else %}<button>Скачать с этими параметрами</button>{% endif %}</form>

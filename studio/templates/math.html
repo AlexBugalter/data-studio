@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block body %}
+<style>
+.math{max-width:1090px;margin:30px auto;padding:0 16px}
+.mathnav,.mathgrid{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.mathgrid>*{flex:1;min-width:160px}
+.math h1{margin-bottom:6px}.math .card{padding:20px}.mathgrid a{background:white;padding:16px;border:1px solid var(--line);border-radius:10px}
+.mathgrid strong{font-size:28px;display:block}.mathgrid a:first-child{color:#99431a}
+.mathgrid a.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.math pre{background:var(--paper);padding:16px;border-radius:6px}
+.math summary{font-weight:600}.math small{color:var(--muted)}
+</style>
+<header><strong>Data Studio · {{ project.name }}</strong><nav><a href="/">Диалоги</a><a href="/prep/">Подготовка</a><a href="/models/">Модели</a><a href="/?tab=dashboard">Очередь</a></nav></header>
+<main class="math">
+<h1>Лаборатория математической верификации</h1>
+<p>Последняя проверка каждой текущей редакции. Согласованность итоговой формулы сама по себе не подтверждает решение задачи.</p>
+{% for message in messages %}<p class="notice {{ message.tags }}">{{ message }}</p>{% endfor %}
+<div class="mathgrid">{% for key,title,count in summary.cards %}<a href="?state={{ key }}" {% if key == state %}class="active"{% endif %}>{{ title }}<strong>{{ count }}</strong></a>{% endfor %}</div>
+<p>Проверено равенств <strong>{{ summary.steps }}</strong> · <a href="?state=steps">Расхождений в шагах {{ summary.bad }} →</a></p>
+<p>Проверено {{ summary.total }} · Размечено вручную {{ summary.labelled }} · Точность {{ summary.precision }} · Полнота {{ summary.recall }}</p>
+<details><summary>Как считаются показатели</summary>По ручным меткам редактора. Подтверждённые расхождения — {{ summary.tp }}, ложные сигналы — {{ summary.fp }}, пропуски — {{ summary.fn }}. Пропуском считается и отсутствие вывода при размеченной ошибке. Голоса моделей показываются отдельно. Метка не изменяет решение ревьюера.</details>
+<form class="card" method="post" action="/math/">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}">
+{% if item %}<input type="hidden" name="item" value="{{ item }}"><b>Диалог #{{ item }}</b> · <a href="/math/">Выбрать источник</a>
+{% else %}<div class="mathgrid"><label>Источник SFT<select name="source" required>{% for s in sources %}<option value="{{ s.pk }}">{{ s.name }}</option>{% endfor %}</select></label>
+<label>После ID<input type="number" min="0" name="after" value="0" required></label><label>Количество<input type="number" min="1" max="100" value="1" name="limit" required></label></div>{% endif %}
+<p><b>Независимое решение</b> · можно выбрать до трёх моделей. Каждая получит только последний вопрос.</p>
+{% for m in models %}<p><label><input type="checkbox" name="models" value="{{ m.value }}"> {{ m.provider }} · {{ m.label }}</label></p>{% endfor %}
+<button name="op" value="queue">Запустить проверку</button> <small>Без выбора моделей работает только математический модуль.</small></form>
+<details><summary>Проверить отдельный пример без сохранения</summary>
+<form class="card" method="post">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}">
+<label>Условие<input name="question" placeholder="Solve 3*x+1=10" required maxlength="2000"></label>
+<label>Ответ<textarea name="answer" rows="3" placeholder="\boxed{3}" required maxlength="6000"></textarea></label>
+<button name="op" value="manual">Пересчитать</button></form></details>
+<p class="mathnav"><a href="/math/">Все</a><a href="?state=draft">Исправления</a><a href="?download=json">Скачать отчёт JSON ↓</a><a href="?state=queued">В очереди</a><a href="?state=failed">Ошибки запуска</a><a href="?state={{ state }}&page={{ page.number }}">Обновить ↻</a></p>
+{% for o in page %}{% with r=o.report %}
+<article class="card" id="check{{ o.pk }}"><div class="spread"><a href="/?id={{ o.revision.item_id }}">Диалог #{{ o.revision.item_id }} · ред. {{ o.revision.number }} →</a><span class="{% if r.state == 'conflict' %}warn{% else %}pill{% endif %}">{{ o.label }}</span></div>
+<p>{{ o.question }}</p>
+{% if r %}<p><b>Итог {{ r.final|default:"—" }}{% if r.proof %} · Расчёт {{ r.proof }}{% endif %}</b> · {{ r.note }}</p>
+<p><small>{{ r.method_name }} · {{ r.version|default:"11.1" }}</small></p>
+{% if r.steps %}<details {% if r.bad_steps %}open{% endif %}><summary>Проверенные равенства · {{ r.checked_steps }}</summary>
+{% for step in r.steps %}<p><span class="{% if step.ok %}pill{% else %}warn{% endif %}">{% if step.ok %}Совпало{% else %}Пересчитайте{% endif %}</span> <code>{{ step.equation }}</code> · слева {{ step.result }}</p>{% endfor %}</details>{% endif %}
+{% if r.draft %}<details><summary>Предложенное исправление</summary>
+<form method="post">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}"><input type="hidden" name="check" value="{{ o.pk }}">
+<label>Ответ для новой редакции<textarea required name="answer" rows="5" maxlength="16000">{{ r.draft }}</textarea></label>
+<p><label><input type="checkbox" name="confirm" required> Я проверил решение, объяснение и допущения</label></p>
+<button name="op" value="revise">Пересчитать и передать на ревью</button></form></details>{% endif %}
+<details><summary>Показать исходное решение</summary><pre>{{ o.solution }}</pre></details>
+{% for vote in r.votes %}<p><b>{{ vote.model }}</b> · {% firstof vote.answer vote.error %} <small>· {{ vote.match }}</small></p>{% endfor %}
+{% if r.consensus %}<p class="pill">{{ r.consensus }}</p>{% endif %}
+<form class="mathnav" method="post" action="?state={{ state }}&page={{ page.number }}#check{{ o.pk }}">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}"><input type="hidden" name="check" value="{{ o.pk }}">
+<b>Исходный ответ</b><button class="{% if o.truth != 'ok' %}secondary{% endif %}" name="truth" value="ok">Верный</button><button class="{% if o.truth != 'error' %}secondary{% endif %}" name="truth" value="error">С ошибкой</button>{% if o.truth %}<button class="secondary" name="truth" value="">Снять метку</button>{{ o.reviewer }}{% endif %}</form>
+{% else %}{{ o.job.result.error }}{% endif %}</article>{% endwith %}{% empty %}<div class="card">Нет проверок по этому фильтру.</div>{% endfor %}
+<div class="spread">{% if page.has_previous %}<a href="?state={{ state }}&page={{ page.previous_page_number }}">← Назад</a>{% endif %}{{ page.number }} / {{ page.paginator.num_pages }}{% if page.has_next %}<a href="?state={{ state }}&page={{ page.next_page_number }}">Далее →</a>{% endif %}</div>
+</main>{% endblock %}
+

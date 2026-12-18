@@ -353,7 +353,225 @@ def test_api_lifecycle(team, client):
     assert post(f"builds/{b}/exports").json()["export_id"] == b
     path = url + f"exports/{b}/download/?format="
     assert client.get(path + "holdout").status_code == 403
+    import json
+
+    from studio.colab import load_splits
+
+    bundle = read(client.get(path + "colab").content)
+    assert set(bundle) == {"train.ipynb", "dataset.zip"}
+    assert set(read(bundle["dataset.zip"])) == {"train.jsonl", "validation.jsonl"}
+    notebook = json.loads(bundle["train.ipynb"])
+    for cell in notebook["cells"]:
+        if cell["cell_type"] == "code":
+            compile("".join(cell["source"]), "colab", "exec")
+    config = json.loads(
+        "".join(notebook["cells"][3]["source"]).removeprefix("config = ")
+    )
+    splits = load_splits(bundle["dataset.zip"], config["sha256"])
+    assert [len(splits[k]) for k in ("train", "validation")] == [32, 4]
+    with pytest.raises(ValueError):
+        load_splits(bundle["dataset.zip"] + b"x", config["sha256"])
+    client.force_login(r)
+    assert client.get(path + "colab").status_code == 403
+    client.force_login(e)
     assert len(client.get(path + "json").json()) == 36
     assert client.get(path + "csv").content.decode("utf-8-sig").startswith("split,line")
     assert post(f"grants/{sid}/revoke").json()["revoked"]
     assert client.get(path + "json").status_code == 403
+    assert client.get(path + "colab").status_code == 403
+
+
+def test_local_split_access(team, tmp_path):
+    from studio import local
+    from studio.models import Adapter, LocalTask, TrainingRun
+
+    p, e, r, _ = team
+    build = create(p, e, 15, "Local")
+    finish(build, p, r)
+    build = release(p, e, build.pk)
+    task = LocalTask.objects.create(
+        project=p, author=e, build=build, config=dict(accumulation=4, epochs=2)
+    )
+    assert local.prepare(task, tmp_path) == 16
+    assert not (tmp_path / "test.jsonl").exists()
+    task.run = TrainingRun.objects.create(
+        project=p,
+        author=e,
+        name="test",
+        report=dict(adapter_sha256="a" * 64),
+        digest="test",
+    )
+    Adapter.objects.create(run=task.run, archive=b"abc", checksum="abc")
+    task.status = "done"
+    task.save()
+    evaluation = LocalTask.objects.create(project=p, author=r, build=build, source=task)
+    root = tmp_path / "eval"
+    root.mkdir()
+    assert local.prepare(evaluation, root) == 8
+    assert not (root / "train.jsonl").exists()
+    withdraw(p, e, build.pk)
+    for job in (task, evaluation):
+        with pytest.raises(PermissionDenied):
+            local.authorize(job)
+
+
+@pytest.fixture
+def assistant(team, monkeypatch, client):
+    from studio import inference_review as ai
+
+    p, e, _, _ = team
+    client.force_login(e)
+    monkeypatch.setattr(
+        ai, "choices", lambda p: {"local": dict(label="Pilot", value="local")}
+    )
+    monkeypatch.setattr(
+        ai,
+        "infer",
+        lambda *a: dict(
+            score=3,
+            logical="ok",
+            factual="uncertain",
+            category="Test",
+            tags=["test"],
+            answer="New answer",
+        ),
+    )
+
+    def post(op, **kwargs):
+        return client.post("/prep/", dict(project=p.pk, op=op, **kwargs))
+
+    return post
+
+
+def test_preparation_dpo(team, assistant, client):
+    import json
+
+    from studio import jobs
+    from studio.models import Proposal
+
+    p, e, r, x = team
+    assistant("template", name="Style", body="Check logic")
+    assistant(
+        "queue",
+        model="local",
+        mode="review",
+        source=p.source_set.get().pk,
+        limit=40,
+        template=p.preptemplate_set.get().pk,
+    )
+    assert Proposal.objects.count() == 40
+    for obj in Proposal.objects.order_by("pk"):
+        job = jobs.run_one()
+        assert job.status == "done", job.result
+        assert job.args["template"] == "Check logic"
+        obj.refresh_from_db()
+        assert obj.payload["score"] == 3
+        assistant(
+            "apply",
+            proposal=obj.pk,
+            answer=f"Corrected response {obj.pk}",
+            tags="one,two",
+            domain="Test",
+            dpo="on",
+        )
+        obj.refresh_from_db()
+        assert obj.output.number == 2
+        assert obj.output.tags == ["one", "two"]
+        process(p, r, obj.output.item_id, 2, "accept")
+    b = create(p, e, 15, "Prepared")
+    assert finish(b, p, r)["ready"]
+    b = release(p, e, b.pk)
+    response = assistant("export", build=b.pk)
+    pairs = [json.loads(line) for line in response.content.splitlines()]
+    assert len(pairs) == 32
+    assert {pair["prompt"][0]["content"] for pair in pairs} == {
+        row.data[0]["content"]
+        for row in current(p)
+        if row.pk
+        in {v["revision"] for v in b.manifest["rows"] if v["split"] == "train"}
+    }
+    assert all(x["chosen"] != x["rejected"] for x in pairs)
+    assert client.get("/prep/").status_code == 200
+    client.force_login(r)
+    assert client.get("/prep/").status_code == 403
+
+
+def test_preparation_stale(team, assistant, client):
+    from studio import jobs, planning
+    from studio.models import Proposal
+
+    p, e, r, _ = team
+    rows = list(current(p)[:3])
+    Assignment.objects.create(
+        project=p, key=planning.identifiers(rows[0])[0], split="test"
+    )
+    assistant(
+        "queue", model="local", mode="review", source=p.source_set.get().pk, limit=3
+    )
+    assert jobs.run_one().status == "failed"
+    assert jobs.run_one().status == "done"
+    assert jobs.run_one().status == "done"
+    a, b = list(Proposal.objects.filter(status="pending").order_by("pk"))
+    assert "New answer" in client.get("/prep/").content.decode()
+    assistant("reject", proposal=b.pk)
+    process(p, e, a.original.item_id, 1, "edit", chat(101))
+    assistant("apply", proposal=a.pk, answer="New answer", domain="Test")
+    assert not Proposal.objects.filter(status="applied").exists()
+    assert Proposal.objects.get(pk=b.pk).status == "rejected"
+    revoke(p, e, p.source_set.get().pk)
+    assert "New answer" not in client.get("/prep/").content.decode()
+
+
+def test_preparation_synthetic(team, assistant, monkeypatch):
+    from studio import inference_review as ai
+    from studio import jobs
+    from studio.models import Proposal
+
+    p, e, r, _ = team
+    monkeypatch.setattr(ai, "infer", lambda *a: dict(question="2 + 2?", answer="4"))
+    assistant("queue", model="local", mode="synthetic", topic="Math", limit=2)
+    job = jobs.run_one()
+    assert job.status == "done", job.result
+    obj = Proposal.objects.get(job=job)
+    f = dict(proposal=obj.pk, owner="Studio", **obj.payload)
+    assistant("apply", **f)
+    assert current(p).count() == 40
+    assistant("apply", **f, rights="on")
+    assert current(p).count() == 41
+    assert jobs.run_one().status == "failed"
+    with pytest.raises(Problem):
+        ai.safe("test@example.com")
+    with pytest.raises(Problem):
+        ai.check_answer("2 + 2?", "5")
+
+
+def test_preparation_retry(monkeypatch):
+    from studio import inference_review as ai
+    from studio.preparation import pair
+
+    calls = []
+
+    def generate(model, system, data, schema):
+        calls.append(schema)
+        if len(calls) == 1:
+            raise ai.Truncated("length")
+        if len(calls) == 3:
+            raise ai.InvalidOutput("empty")
+        if schema == ai.Synthetic:
+            return dict(question="3 + 4?", answer="7")
+        return dict(
+            score=5,
+            factual="ok",
+            logical="ok",
+            category="math",
+            tags=["calculation"],
+            answer="Incorrect 5",
+        )
+
+    monkeypatch.setattr(ai, "infer", generate)
+    v = ai.analyze({}, ai.DEFAULT, pair("2 + 2?", "5"))
+    assert v["answer"] == "4" and v["score"] == 2 and v["model_score"] == 5
+    assert ai.generate({}, ai.DEFAULT, "Math", 1)["answer"] == "7"
+    assert calls == [ai.Review, ai.Compact, ai.Synthetic, ai.Synthetic]
+    with pytest.raises(Problem):
+        ai.check_answer("Math", "repetition test " * 20)

@@ -1,0 +1,2 @@
+{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}"><input type="hidden" name="version" value="{{ chat.version }}">
+{% if turn %}<input type="hidden" name="turn" value="{{ idx }}"><input type="hidden" name="answer" value="{{ pos }}">{% endif %}

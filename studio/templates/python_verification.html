@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block body %}
+<style>
+.verify{max-width:1120px;margin:24px auto;padding:0 16px 48px;overflow-wrap:anywhere}
+.verify section,.verify article{background:white;border:1px solid var(--line);border-radius:14px;padding:18px;margin:12px 0}
+.verify form,.verify .filters,.verify .line{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.verify select,.verify input{max-width:100%}.verify pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eef5f3;padding:10px}
+.verify .filters a{padding:7px 12px;border-radius:9px;background:#e6efed;color:#134643;text-decoration:none}
+.verify .filters a.active{color:white;background:#155e57}
+.verify .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px}
+.verify strong{display:block;font-size:26px;color:#11635c}
+.verify article{display:grid;grid-template-columns:90px 1fr 200px;gap:14px;align-items:center}
+.verify .warn{color:#a33b24}.verify small{display:block;margin:5px 0}
+@media(max-width:680px){.verify article{grid-template-columns:1fr}.verify section{padding:12px}.verify .stats{grid-template-columns:1fr 1fr}}
+</style>
+<header><strong>{{ project.name }}</strong><nav><a href="/python/">Python</a><a href="/python/review/">Сравнение моделей</a><a href="/python/quality/">Контроль качества</a><a href="/">Диалоги</a></nav></header>
+<main class="verify">
+<h1>Независимая верификация</h1>
+<p>MBPP · изоляция WASI · генерация входов Hypothesis · мутационный анализ</p>
+<section><form method="post">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}">
+<label>Бюджет на задачу <input type="number" name="budget" value="12" min="5" max="50" required></label>
+<select name="bench" aria-label="Сравнение"><option value="">Без моделей</option>{% for b in benches %}<option value="{{ b.pk }}">№{{ b.pk }} · {{ b.args.models|join:" / " }} · {{ b.args.revisions|length }}</option>{% endfor %}</select>
+<button name="op" value="run">Проверить проект</button></form>
+<small>До 500 уникальных задач. Для сравнения нужны те же редакции. При поиске контрпримера бюджет может вырасти втрое.</small>
+<details><summary>История проверок</summary>{% for j in history %}<p><a href="?job={{ j.pk }}">№{{ j.pk }} · {{ j.args.revisions|length }} задач · {{ j.status }}</a></p>{% empty %}Пока нет запусков{% endfor %}</details></section>
+{% if result %}
+<div class="line"><b>Отчёт №{{ job.pk }}</b><a href="?job={{ job.pk }}&download=1">Скачать JSON</a>{% if job.args.bench %}<a href="/python/review/?job={{ job.args.bench }}">Сравнение №{{ job.args.bench }}</a>{% endif %}</div>
+<div class="stats">
+<section>Прошли MBPP<strong>{{ result.baseline }} / {{ result.rows|length }}</strong>{{ result.success }} / {{ result.tests }} тестов</section>
+<section>Свойства<strong>{{ result.counts.covered|default:0 }}</strong>{{ result.counts.examples|default:0 }} входов</section>
+<section>Мутации выявлены<strong>{{ result.counts.killed|default:0 }}</strong>Ещё без вывода · {{ result.counts.inconclusive|default:0 }}</section>
+<section>Расхождения с MBPP<strong class="warn">{{ result.counts.official_disputed }}</strong>из {{ result.counts.official_compared }} ожиданий</section></div>
+{% if case %}
+<section><a href="?job={{ job.pk }}&grade={{ grade }}&split={{ split }}">← К списку</a>
+<h2>№{{ case.task }} · {{ case.title }} · {{ case.score }}/100</h2><p>{{ case.question }}</p>
+<small>{{ case.split }} · редакция {{ case.version }} · MBPP {{ case.base }}/{{ case.total }}</small>
+<pre>{{ code }}</pre>
+{% for c in case.contracts %}{% if not c.ok %}<p class="warn">{{ c.test }} · расчёт по правилу даёт {{ c.value }}</p>{% endif %}{% endfor %}
+{% if case.prop %}<details open><summary>Входов {{ case.prop.count }} · с ошибкой {{ case.prop.failed }}</summary>
+{% if case.prop.example %}Первый сбой<pre>{{ case.prop.first }}</pre>После сокращения · {{ case.prop.error.1 }}<pre>{{ case.prop.example }}</pre>{% endif %}
+<details><summary>Все входы</summary><pre>{% for t in case.prop.tests %}{{ t }}
+{% endfor %}</pre></details></details>{% else %}Независимое правило не задано.{% endif %}
+<p>Мутация · {{ case.outcome }} · {{ case.mutation.kind }} · строка {{ case.mutation.line }} · MBPP {{ case.mutation.last.1 }} {{ case.mutation.extra.1 }}</p>
+{% for a in case.answers %}<p><b>{{ a.name }}</b> · {{ a.passed }}/{{ case.total }} {{ a.error }} {% if a.extra %}· свойства {{ a.ran }} из {{ case.prop.count }} до первого сбоя · {{ a.extra.1 }}{% if a.failure %}<pre>{{ a.failure }}</pre>{% endif %}{% endif %}</p>{% endfor %}
+<form method="post">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}"><input type="hidden" name="item" value="{{ case.item }}"><button name="op" value="run">Повторить для одной задачи</button></form>
+{% if case.grade == "counterexample" and case.split == "train" and models %}
+<h3>Подготовить исправление</h3><form method="post">{% csrf_token %}<input type="hidden" name="project" value="{{ project.pk }}"><input type="hidden" name="job" value="{{ job.pk }}"><input type="hidden" name="task" value="{{ case.task }}"><select name="model">{% for m in models %}<option>{{ m }}</option>{% endfor %}</select><label><input type="checkbox" name="confirm" required> Проверил ожидаемый ответ</label><button name="op" value="fix">Создать предложение</button></form>{% endif %}</section>
+{% else %}
+<section><div class="filters"><a href="?job={{ job.pk }}&split={{ split }}" {% if not grade %}class="active"{% endif %}>Все</a>{% for k,label,n in grades %}<a href="?job={{ job.pk }}&grade={{ k }}&split={{ split }}" {% if grade == k %}class="active"{% endif %}>{{ label }} · {{ n }}</a>{% endfor %}</div>
+<p><a href="?job={{ job.pk }}&grade={{ grade }}">Все разделы</a> · <a href="?job={{ job.pk }}&grade={{ grade }}&split=train">Train</a> · <a href="?job={{ job.pk }}&grade={{ grade }}&split=validation">Validation</a> · <a href="?job={{ job.pk }}&grade={{ grade }}&split=test">Test</a> · Показано {{ rows|length }} {{ split }}</p>
+<details><summary>Сбои моделей на дополнительных входах</summary>{% for r in rows %}{% for a in r.answers %}{% if a.failure %}<p><a href="?job={{ job.pk }}&task={{ r.task }}">№{{ r.task }}</a> · {{ a.name }} · {{ a.failure }}</p>{% endif %}{% endfor %}{% endfor %}</details><small>Баллы за проверки · до 60 за MBPP, 25 за свойства и 15 за выявление мутации. Сбой ограничивает оценку до 49, конфликт обнуляет её. Баллы не гарантируют правильность.</small></section>
+{% for r in rows %}<article><div><a href="?job={{ job.pk }}&task={{ r.task }}&grade={{ grade }}&split={{ split }}">№{{ r.task }}</a><small>{{ r.split }}</small></div><div>{{ r.question }}<small>MBPP {{ r.base }}/{{ r.total }} · входов {{ r.prop.count|default:0 }} · мутация {{ r.outcome|lower }}</small></div><b {% if r.score < 50 %}class="warn"{% endif %}>{{ r.score }} · {{ r.title }}</b></article>{% endfor %}
+{% endif %}
+{% elif job %}<section>№{{ job.pk }} · {{ job.status }} · {{ job.result.error }} <a href="?job={{ job.pk }}">Обновить</a></section>{% endif %}
+</main>{% endblock %}

@@ -52,10 +52,11 @@
 <section class="card">
 <div class="spread"><h2>Фоновые задания</h2><a href="/?tab=dashboard">Обновить</a></div>
 {% for job in jobs %}
-<div class="job spread"><strong>#{{ job.pk }} · {% if job.kind == 'import' %}Импорт{% elif job.kind == 'semantic' %}Индекс{% else %}Отчёт{% endif %}</strong>
+<div class="job spread"><strong>#{{ job.pk }} · {% if job.kind == 'hf_import' %}Hugging Face{% elif job.kind == 'math' %}Математика{% elif job.kind == 'prep' %}Подготовка{% elif job.kind == 'import' %}Импорт{% elif job.kind == 'semantic' %}Индекс{% elif job.kind == 'experiment' %}Эксперимент{% else %}Отчёт{% endif %}</strong>
 <small>{{ job.created|date:"d.m H:i:s" }} · {{ job.author }}</small>
 {% if job.status == 'done' %}
-{% if job.kind == 'quality' %}<span>{% if job.stale %}Данные изменились{% else %}Готово{% endif %} · {{ job.result.total }} записей</span><a href="/quality/{{ job.pk }}/">Скачать JSON ↓</a>
+{% if job.kind == 'hf_import' %}<a href='/hf/?tab=history'>Импорт →</a>{% elif job.kind == 'math' %}<a href='/math/'>Проверки →</a>{% elif job.kind == 'prep' %}<a href='/prep/'>Предложения →</a>{% elif job.kind == 'quality' %}<span>{% if job.stale %}Данные изменились{% else %}Готово{% endif %} · {{ job.result.total }} записей</span><a href="/quality/{{ job.pk }}/">Скачать JSON ↓</a>
+{% elif job.kind == 'experiment' %}<a href="/?tab=experiments&id={{ job.pk }}">Результаты →</a>
 {% elif job.kind == 'semantic' %}<a href="/?tab=semantic">В индексе {{ job.result.indexed }} · пар {{ job.result.pairs }}</a>
 {% else %}Партия №{{ job.result.batch }} · {{ job.result.rows }} строк · карантин {{ job.result.summary.quarantine }} · копии {{ job.result.summary.duplicates }}{% endif %}
 {% elif job.status == 'failed' %}<span class="warn">Ошибка · {{ job.result.error }}</span>

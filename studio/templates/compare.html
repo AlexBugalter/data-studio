@@ -1,0 +1,7 @@
+{% extends 'base.html' %}
+{% block body %}
+<main class="page"><a href="/training-lab/">← Лаборатория обучения</a><h1>Сравнение ответов</h1><pre>{{ prompt }}</pre>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:16px">
+{% for choice,result in results %}<section class="card"><small>{{ choice.0 }}</small><h2>{{ choice.1 }}</h2>
+{% if result.error %}<p class="warn">{{ result.error }}</p>{% else %}<pre>{{ result.answer }}</pre><small>{{ result.ms }} мс · {{ result.tokens }} токенов · {{ result.finish }}</small>{% endif %}</section>{% endfor %}</div>
+<button onclick="history.back()">Изменить запрос</button></main>{% endblock %}
